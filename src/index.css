@@ -13,7 +13,9 @@
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
   --radius-control: 8px;
-  --radius-panel: 12px;
+  --radius-panel: 4px;
+  --shadow-card: none;
+  --shadow-pop: 0 18px 50px rgb(23 33 47 / 0.16);
 }
 
 :root {
@@ -31,4 +33,17 @@ body {
 
 #root {
   min-height: 100vh;
+}
+
+button,
+a,
+summary,
+select,
+[role="button"],
+[role="link"] {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
 }

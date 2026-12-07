@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Field, Panel } from "../components/ui";
+import { useSearchParams } from "react-router-dom";
+import { Button, DataTable, Field, Modal, PageHeader, Panel } from "../components/ui";
 import { apiRequest, ApiError } from "../services/api/client";
 import { can, useSession } from "../services/auth/session";
 
@@ -34,7 +35,9 @@ interface ModuleCatalog {
 export function WorkspacePage() {
   const { profile } = useSession();
   const queryClient = useQueryClient();
-  const [query, setQuery] = useState("");
+  const [params] = useSearchParams();
+  const [query, setQuery] = useState(params.get("q") ?? "");
+  const [uploadOpen, setUploadOpen] = useState(false);
   const [error, setError] = useState("");
   const search = useQuery({
     queryKey: ["search", query],
@@ -73,6 +76,7 @@ export function WorkspacePage() {
     },
     onSuccess: async () => {
       setError("");
+      setUploadOpen(false);
       await queryClient.invalidateQueries({ queryKey: ["files"] });
     },
     onError: (caught) => setError(caught instanceof ApiError ? caught.message : "Could not store the file."),
@@ -80,10 +84,11 @@ export function WorkspacePage() {
 
   return (
     <div className="grid gap-6">
-      <header>
-        <h1 className="text-[28px] font-semibold">Workspace</h1>
-        <p className="mt-1 text-[14px] text-neutral">Search, files, notifications, and shared platform services.</p>
-      </header>
+      <PageHeader
+        title="Workspace"
+        description="Search, files, notifications, and shared platform services."
+        action={can(profile, "files.manage") ? <Button type="button" onClick={() => setUploadOpen(true)}>Upload file</Button> : null}
+      />
       {error ? <p className="text-[13px] text-danger">{error}</p> : null}
       <Panel title="Search">
         <form
@@ -98,50 +103,31 @@ export function WorkspacePage() {
             Search
           </Button>
         </form>
-        <ul className="mt-4 divide-y divide-line">
-          {search.data?.data.map((result) => (
-            <li key={`${result.type}-${result.id}`} className="py-2 text-[14px]">
-              <span className="text-neutral">{result.subtitle}</span> {result.title}
-            </li>
-          ))}
-        </ul>
       </Panel>
+      <DataTable
+          rows={search.data?.data ?? []}
+          rowKey={(result) => `${result.type}-${result.id}`}
+          searchText={(result) => `${result.title} ${result.subtitle} ${result.type}`}
+          empty={query.trim().length < 2 ? "Enter at least two characters." : "No matching records."}
+          columns={[
+            { key: "type", header: "Type", sortable: true, sortValue: (result) => result.type, render: (result) => result.type },
+            { key: "title", header: "Title", sortable: true, sortValue: (result) => result.title, render: (result) => <span className="font-medium">{result.title}</span> },
+            { key: "subtitle", header: "Reference", sortable: true, sortValue: (result) => result.subtitle, render: (result) => result.subtitle },
+          ]}
+        />
       {can(profile, "files.manage") ? (
-        <Panel title="Files">
-          <form
-            className="flex flex-wrap items-end gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              upload.mutate(event.currentTarget);
-            }}
-          >
-            <label className="grid gap-1.5 text-[13px]">
-              <span className="font-medium">Department</span>
-              <select name="departmentId" required className="rounded-[8px] border border-line bg-surface px-3 py-2 text-[14px]">
-                {profile?.departments.map((department) => (
-                  <option key={department.id} value={department.id}>
-                    {department.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid gap-1.5 text-[13px]">
-              <span className="font-medium">File</span>
-              <input name="file" type="file" required className="text-[14px]" />
-            </label>
-            <Button type="submit">Upload</Button>
-          </form>
-          <ul className="mt-4 divide-y divide-line">
-            {files.data?.data.map((file) => (
-              <li key={file.id} className="flex justify-between py-2 text-[14px]">
-                <span>{file.fileName}</span>
-                <a className="text-primary" href={`/api/v1/workspace/files/${file.id}`}>
-                  Download
-                </a>
-              </li>
-            ))}
-          </ul>
-        </Panel>
+        <DataTable
+          rows={files.data?.data ?? []}
+          rowKey={(file) => file.id}
+          searchText={(file) => `${file.fileName} ${file.mimeType}`}
+          empty="No files stored yet."
+          columns={[
+            { key: "name", header: "File", sortable: true, sortValue: (file) => file.fileName, render: (file) => <span className="font-medium">{file.fileName}</span> },
+            { key: "type", header: "Type", sortable: true, sortValue: (file) => file.mimeType, render: (file) => file.mimeType },
+            { key: "size", header: "Size", sortable: true, sortValue: (file) => file.sizeBytes, render: (file) => `${Math.ceil(file.sizeBytes / 1024)} KB` },
+            { key: "download", header: "", render: (file) => <a className="text-primary" href={`/api/v1/workspace/files/${file.id}`}>Download</a> },
+          ]}
+        />
       ) : null}
       {preferences.data ? (
         <Panel title="Notification preferences">
@@ -195,6 +181,34 @@ export function WorkspacePage() {
           </ul>
         </Panel>
       ) : null}
+      <Modal open={uploadOpen} title="Upload a file" onClose={() => setUploadOpen(false)}>
+        <form
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            upload.mutate(event.currentTarget);
+          }}
+        >
+          <label className="grid gap-1.5 text-[13px]">
+            <span className="font-medium">Department</span>
+            <select name="departmentId" required className="rounded-[10px] border border-line bg-white px-3 py-2.5 text-[14px]">
+              {profile?.departments.map((department) => (
+                <option key={department.id} value={department.id}>
+                  {department.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1.5 text-[13px]">
+            <span className="font-medium">File</span>
+            <input name="file" type="file" required className="text-[14px]" />
+          </label>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setUploadOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={upload.isPending}>Upload</Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

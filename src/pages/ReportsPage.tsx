@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Empty, Field, Panel, SelectField } from "../components/ui";
+import { Badge, Button, DataTable, Empty, Field, Modal, PageHeader, Panel, SelectField, statusTone } from "../components/ui";
 import { apiRequest, ApiError } from "../services/api/client";
 import { can, useSession } from "../services/auth/session";
 
@@ -57,6 +57,7 @@ export function ReportsPage() {
   const [to, setTo] = useState("");
   const [teamId, setTeamId] = useState("");
   const [error, setError] = useState("");
+  const [healthProject, setHealthProject] = useState<{ id: string; name: string } | null>(null);
   const query = `${from ? `&from=${from}` : ""}${to ? `&to=${to}` : ""}`.replace(/^&/, "?");
   const operational = can(profile, "tasks.view");
   const definitions = useQuery({
@@ -110,27 +111,25 @@ export function ReportsPage() {
 
   return (
     <div className="grid gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-semibold">Reports</h1>
-          <p className="mt-1 text-[14px] text-neutral">Dates use Africa/Kigali. Open task counts are not performance scores.</p>
-        </div>
-        <form
-          className="flex flex-wrap items-end gap-3"
-          onSubmit={(event: FormEvent) => {
-            event.preventDefault();
-            const form = new FormData(event.currentTarget as HTMLFormElement);
-            setFrom(String(form.get("from") ?? ""));
-            setTo(String(form.get("to") ?? ""));
-          }}
-        >
-          <Field label="From" name="from" type="date" defaultValue={from} />
-          <Field label="To" name="to" type="date" defaultValue={to} />
-          <Button type="submit" variant="secondary">
-            Apply
-          </Button>
-        </form>
-      </header>
+      <PageHeader
+        title="Reports"
+        description="Dates use Africa/Kigali. Open task counts are not performance scores."
+        action={
+          <form
+            className="flex flex-wrap items-end gap-3"
+            onSubmit={(event: FormEvent<HTMLFormElement>) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              setFrom(String(form.get("from") ?? ""));
+              setTo(String(form.get("to") ?? ""));
+            }}
+          >
+            <Field label="From" name="from" type="date" defaultValue={from} />
+            <Field label="To" name="to" type="date" defaultValue={to} />
+            <Button type="submit" variant="secondary">Apply</Button>
+          </form>
+        }
+      />
       {error ? <p className="text-[13px] text-danger">{error}</p> : null}
       <Panel title="Metric definitions">
         <ul className="grid gap-3">
@@ -144,55 +143,44 @@ export function ReportsPage() {
       </Panel>
       <Panel title="Department summary" action={can(profile, "reports.export") ? <Button onClick={() => void download("management")}>Export</Button> : null}>
         <p className="mb-3 text-[13px] text-neutral">{management.data?.data.disclaimer}</p>
-        <table className="w-full text-left text-[14px]">
-          <thead className="text-[12px] text-neutral">
-            <tr>
-              <th className="py-2">Department</th>
-              <th>Active projects</th>
-              <th>Health</th>
-              <th>Overdue</th>
-              <th>Blocked</th>
-              <th>Completed</th>
-            </tr>
-          </thead>
-          <tbody>
-            {management.data?.data.departments.map((department) => (
-              <tr key={department.departmentId} className="border-t border-line">
-                <td className="py-2">{department.department}</td>
-                <td>{department.activeProjects}</td>
-                <td>{department.health}</td>
-                <td>{department.overdue}</td>
-                <td>{department.blocked}</td>
-                <td>{department.completed}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          rows={management.data?.data.departments ?? []}
+          rowKey={(department) => department.departmentId}
+          searchText={(department) => `${department.department} ${department.health}`}
+          columns={[
+            { key: "department", header: "Department", sortable: true, sortValue: (department) => department.department, render: (department) => <span className="font-medium">{department.department}</span> },
+            { key: "active", header: "Active projects", sortable: true, sortValue: (department) => department.activeProjects, render: (department) => department.activeProjects },
+            { key: "health", header: "Health", sortable: true, sortValue: (department) => department.health, render: (department) => <Badge tone={statusTone(department.health)}>{department.health}</Badge> },
+            { key: "overdue", header: "Overdue", sortable: true, sortValue: (department) => department.overdue, render: (department) => department.overdue },
+            { key: "blocked", header: "Blocked", sortable: true, sortValue: (department) => department.blocked, render: (department) => department.blocked },
+            { key: "completed", header: "Completed", sortable: true, sortValue: (department) => department.completed, render: (department) => department.completed },
+          ]}
+        />
       </Panel>
       {operational && engineering.data ? (
         <Panel
           title="Engineering"
           action={can(profile, "reports.export") ? <Button onClick={() => void download("engineering")}>Export</Button> : null}
         >
-          <section className="mb-4 grid gap-4 md:grid-cols-4">
+          <section className="mb-4 grid grid-cols-2 divide-x divide-y divide-line overflow-hidden border border-line lg:grid-cols-4 lg:divide-y-0">
             <Stat label="Active projects" value={engineering.data.data.activeProjects} />
             <Stat label="Overdue" value={engineering.data.data.overdue} />
             <Stat label="Blocked" value={engineering.data.data.blocked} />
             <Stat label="Delivery reliability" value={engineering.data.data.deliveryReliability === null ? "—" : `${engineering.data.data.deliveryReliability}%`} />
           </section>
-          <div className="mb-6 grid gap-2">
+          <div className="mb-6 flex h-48 items-end gap-3 overflow-x-auto">
             {engineering.data.data.trends.length === 0 ? <Empty>No created or completed work in this period.</Empty> : null}
             {engineering.data.data.trends.map((point) => (
-              <div key={point.period} className="grid grid-cols-[110px_1fr] items-center gap-3 text-[13px]">
-                <span className="text-neutral">{point.period}</span>
-                <div className="grid gap-1">
-                  <div className="h-2 rounded-full bg-primary" style={{ width: `${(point.completed / maxTrend) * 100}%` }} />
-                  <div className="h-2 rounded-full bg-line" style={{ width: `${(point.created / maxTrend) * 100}%` }} />
+              <div key={point.period} className="flex min-w-10 flex-1 flex-col items-center gap-2">
+                <div className="flex h-36 w-full items-end justify-center gap-1">
+                  <div className="w-3 rounded-t-lg bg-primary/25" style={{ height: `${Math.max(4, (point.created / maxTrend) * 100)}%` }} />
+                  <div className="w-3 rounded-t-lg bg-primary" style={{ height: `${Math.max(point.completed === 0 ? 0 : 4, (point.completed / maxTrend) * 100)}%` }} />
                 </div>
+                <span className="text-[11px] text-neutral">{point.period.slice(5)}</span>
               </div>
             ))}
-            <p className="text-[12px] text-neutral">Blue is completed work. Grey is created work. Weeks start on Monday in Africa/Kigali.</p>
           </div>
+          <p className="mb-4 text-[12px] text-neutral">Blue is completed work. Pale blue is created work. Weeks start on Monday in Africa/Kigali.</p>
           <ul className="divide-y divide-line">
             {engineering.data.data.projects.map((project) => (
               <li key={project.id} className="grid gap-2 py-3 text-[14px]">
@@ -208,26 +196,9 @@ export function ReportsPage() {
                   ))}
                 </ul>
                 {can(profile, "projects.update") ? (
-                  <form
-                    className="flex flex-wrap items-end gap-2"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const form = new FormData(event.currentTarget);
-                      recordHealth.mutate({ id: project.id, health: String(form.get("health")), note: String(form.get("note")) });
-                    }}
-                  >
-                    <SelectField label="Manual health" name="health">
-                      {["HEALTHY", "AT_RISK", "DELAYED", "ON_HOLD", "COMPLETED"].map((health) => (
-                        <option key={health} value={health}>
-                          {health}
-                        </option>
-                      ))}
-                    </SelectField>
-                    <Field label="Explanation" name="note" required />
-                    <Button type="submit" variant="secondary">
-                      Record
-                    </Button>
-                  </form>
+                  <Button type="button" variant="secondary" onClick={() => setHealthProject({ id: project.id, name: project.name })}>
+                    Record health
+                  </Button>
                 ) : null}
               </li>
             ))}
@@ -254,27 +225,54 @@ export function ReportsPage() {
             ))}
           </SelectField>
           {team.data ? <p className="mt-3 text-[13px] text-neutral">{team.data.data.disclaimer}</p> : null}
-          <ul className="mt-3 divide-y divide-line">
-            {team.data?.data.members.map((member) => (
-              <li key={member.userId} className="flex justify-between py-2 text-[14px]">
-                <span>{member.name}</span>
-                <span className="text-neutral">
-                  {member.open} open · {member.blocked} blocked · {member.overdue} overdue
-                </span>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-3">
+            <DataTable
+              rows={team.data?.data.members ?? []}
+              rowKey={(member) => member.userId}
+              searchText={(member) => member.name}
+              empty="Select a team to see workload."
+              columns={[
+                { key: "name", header: "Person", sortable: true, sortValue: (member) => member.name, render: (member) => member.name },
+                { key: "open", header: "Open", sortable: true, sortValue: (member) => member.open, render: (member) => member.open },
+                { key: "blocked", header: "Blocked", sortable: true, sortValue: (member) => member.blocked, render: (member) => member.blocked },
+                { key: "overdue", header: "Overdue", sortable: true, sortValue: (member) => member.overdue, render: (member) => member.overdue },
+              ]}
+            />
+          </div>
         </Panel>
       ) : null}
+      <Modal open={Boolean(healthProject)} title={healthProject ? `Health for ${healthProject.name}` : "Project health"} onClose={() => setHealthProject(null)}>
+        <form
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!healthProject) return;
+            const form = new FormData(event.currentTarget);
+            recordHealth.mutate({ id: healthProject.id, health: String(form.get("health")), note: String(form.get("note")) });
+            setHealthProject(null);
+          }}
+        >
+          <SelectField label="Manual health" name="health">
+            {["HEALTHY", "AT_RISK", "DELAYED", "ON_HOLD", "COMPLETED"].map((health) => (
+              <option key={health} value={health}>{health}</option>
+            ))}
+          </SelectField>
+          <Field label="Explanation" name="note" required />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setHealthProject(null)}>Cancel</Button>
+            <Button type="submit">Record</Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }
 
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
-    <article>
+    <article className="bg-white px-4 py-3">
       <p className="text-[12px] text-neutral">{label}</p>
-      <p className="text-[22px] font-semibold">{value}</p>
+      <p className="text-[22px] font-semibold tracking-[-0.03em] tabular-nums">{value}</p>
     </article>
   );
 }

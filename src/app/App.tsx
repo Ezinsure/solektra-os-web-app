@@ -7,14 +7,16 @@ import { CompanyPage } from "../pages/CompanyPage";
 import { EngineeringPage } from "../pages/EngineeringPage";
 import { HomePage } from "../pages/HomePage";
 import { LoginPage } from "../pages/LoginPage";
+import { ForgotPasswordPage, ResetPasswordPage } from "../pages/PasswordResetPage";
 import { PeoplePage } from "../pages/PeoplePage";
 import { ProfilePage } from "../pages/ProfilePage";
 import { ReportsPage } from "../pages/ReportsPage";
 import { WorkspacePage } from "../pages/WorkspacePage";
+import { Toaster } from "../components/toast";
 import { can, SessionProvider, useSession } from "../services/auth/session";
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 20_000 } },
 });
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -40,9 +42,12 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
+        <Toaster />
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route
               element={
                 <RequireAuth>

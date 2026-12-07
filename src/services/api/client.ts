@@ -45,7 +45,7 @@ async function readPayload(response: Response) {
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<ApiSuccess<T>> {
   const method = (init.method ?? "GET").toUpperCase();
   const headers = new Headers(init.headers);
-  if (init.body && !headers.has("Content-Type")) {
+  if (typeof init.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
   if (method !== "GET" && method !== "HEAD") {

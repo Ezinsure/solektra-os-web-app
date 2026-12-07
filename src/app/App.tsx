@@ -10,6 +10,7 @@ import { LoginPage } from "../pages/LoginPage";
 import { PeoplePage } from "../pages/PeoplePage";
 import { ProfilePage } from "../pages/ProfilePage";
 import { ReportsPage } from "../pages/ReportsPage";
+import { WorkspacePage } from "../pages/WorkspacePage";
 import { can, SessionProvider, useSession } from "../services/auth/session";
 
 const queryClient = new QueryClient({
@@ -98,6 +99,7 @@ export function App() {
                   </RequirePermission>
                 }
               />
+              <Route path="workspace" element={<WorkspacePage />} />
               <Route path="profile" element={<ProfilePage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

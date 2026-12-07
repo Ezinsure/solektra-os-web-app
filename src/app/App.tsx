@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Shell } from "../components/Shell";
 import { AuditPage } from "../pages/AuditPage";
 import { CompanyPage } from "../pages/CompanyPage";
+import { EngineeringPage } from "../pages/EngineeringPage";
 import { HomePage } from "../pages/HomePage";
 import { LoginPage } from "../pages/LoginPage";
 import { PeoplePage } from "../pages/PeoplePage";
@@ -52,6 +53,14 @@ export function App() {
                 element={
                   <RequirePermission permission="users.view">
                     <PeoplePage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="engineering"
+                element={
+                  <RequirePermission permission="projects.view">
+                    <EngineeringPage />
                   </RequirePermission>
                 }
               />

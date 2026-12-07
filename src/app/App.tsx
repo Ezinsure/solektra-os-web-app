@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Shell } from "../components/Shell";
 import { AuditPage } from "../pages/AuditPage";
+import { CollaborationPage } from "../pages/CollaborationPage";
 import { CompanyPage } from "../pages/CompanyPage";
 import { EngineeringPage } from "../pages/EngineeringPage";
 import { HomePage } from "../pages/HomePage";
@@ -61,6 +62,14 @@ export function App() {
                 element={
                   <RequirePermission permission="projects.view">
                     <EngineeringPage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="collaboration"
+                element={
+                  <RequirePermission permission="meetings.view">
+                    <CollaborationPage />
                   </RequirePermission>
                 }
               />

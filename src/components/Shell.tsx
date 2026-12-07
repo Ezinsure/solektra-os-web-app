@@ -1,4 +1,4 @@
-import { Building2, ClipboardList, FolderKanban, House, LogOut, Users } from "lucide-react";
+import { Building2, ClipboardList, FolderKanban, House, LogOut, MessagesSquare, Users } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 import { can, useSession } from "../services/auth/session";
 
@@ -30,6 +30,11 @@ export function Shell() {
           {can(profile, "projects.view") ? (
             <NavLink to="/engineering" className={linkClass}>
               <FolderKanban size={16} /> Engineering
+            </NavLink>
+          ) : null}
+          {can(profile, "meetings.view") ? (
+            <NavLink to="/collaboration" className={linkClass}>
+              <MessagesSquare size={16} /> Collaboration
             </NavLink>
           ) : null}
           {can(profile, "departments.view") ? (

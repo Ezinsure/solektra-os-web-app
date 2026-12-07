@@ -1,24 +1,82 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { FoundationPage } from "../pages/FoundationPage";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Shell } from "../components/Shell";
+import { AuditPage } from "../pages/AuditPage";
+import { CompanyPage } from "../pages/CompanyPage";
+import { HomePage } from "../pages/HomePage";
+import { LoginPage } from "../pages/LoginPage";
+import { PeoplePage } from "../pages/PeoplePage";
+import { ProfilePage } from "../pages/ProfilePage";
+import { can, SessionProvider, useSession } from "../services/auth/session";
 
 const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: false,
-      refetchOnWindowFocus: false,
-    },
-  },
+  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 });
+
+function RequireAuth({ children }: { children: React.ReactNode }) {
+  const { profile, loading } = useSession();
+  if (loading) {
+    return <p className="p-8 text-[14px] text-neutral">Loading Solektra OS</p>;
+  }
+  if (!profile) {
+    return <Navigate to="/login" replace />;
+  }
+  return children;
+}
+
+function RequirePermission({ permission, children }: { permission: string; children: React.ReactNode }) {
+  const { profile } = useSession();
+  if (!can(profile, permission)) {
+    return <Navigate to="/" replace />;
+  }
+  return children;
+}
 
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Routes>
-          <Route path="*" element={<FoundationPage />} />
-        </Routes>
-      </BrowserRouter>
+      <SessionProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route
+              element={
+                <RequireAuth>
+                  <Shell />
+                </RequireAuth>
+              }
+            >
+              <Route index element={<HomePage />} />
+              <Route
+                path="people"
+                element={
+                  <RequirePermission permission="users.view">
+                    <PeoplePage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="company"
+                element={
+                  <RequirePermission permission="departments.view">
+                    <CompanyPage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="audit"
+                element={
+                  <RequirePermission permission="audit.view">
+                    <AuditPage />
+                  </RequirePermission>
+                }
+              />
+              <Route path="profile" element={<ProfilePage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </SessionProvider>
     </QueryClientProvider>
   );
 }

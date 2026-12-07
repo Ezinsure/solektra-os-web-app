@@ -1,0 +1,83 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { apiRequest, refreshCsrf, setCsrfToken } from "../api/client";
+
+export interface Grant {
+  permission: string;
+  departmentId: string | null;
+  teamId: string | null;
+}
+
+export interface SessionProfile {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  status: string;
+  timezone: string;
+  departments: { id: string; name: string; code: string }[];
+  teams: { id: string; name: string; departmentId: string }[];
+  roles: { key: string; name: string; departmentId: string | null; teamId: string | null }[];
+  grants: Grant[];
+}
+
+interface SessionState {
+  profile: SessionProfile | null;
+  loading: boolean;
+  refresh: () => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+}
+
+const SessionContext = createContext<SessionState | null>(null);
+
+export function can(profile: SessionProfile | null, permission: string) {
+  return Boolean(profile?.grants.some((grant) => grant.permission === permission));
+}
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [profile, setProfile] = useState<SessionProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const refresh = useCallback(async () => {
+    try {
+      const result = await apiRequest<SessionProfile>("/auth/me");
+      setProfile(result.data);
+    } catch {
+      setProfile(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  async function login(email: string, password: string) {
+    await refreshCsrf();
+    const result = await apiRequest<{ csrfToken: string; user: SessionProfile }>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+    setCsrfToken(result.data.csrfToken);
+    await refresh();
+  }
+
+  async function logout() {
+    await apiRequest("/auth/logout", { method: "POST" });
+    setCsrfToken(null);
+    setProfile(null);
+  }
+
+  return (
+    <SessionContext.Provider value={{ profile, loading, refresh, login, logout }}>{children}</SessionContext.Provider>
+  );
+}
+
+export function useSession() {
+  const value = useContext(SessionContext);
+  if (!value) {
+    throw new Error("SessionProvider is missing.");
+  }
+  return value;
+}

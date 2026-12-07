@@ -9,6 +9,7 @@ import { HomePage } from "../pages/HomePage";
 import { LoginPage } from "../pages/LoginPage";
 import { PeoplePage } from "../pages/PeoplePage";
 import { ProfilePage } from "../pages/ProfilePage";
+import { ReportsPage } from "../pages/ReportsPage";
 import { can, SessionProvider, useSession } from "../services/auth/session";
 
 const queryClient = new QueryClient({
@@ -78,6 +79,14 @@ export function App() {
                 element={
                   <RequirePermission permission="departments.view">
                     <CompanyPage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="reports"
+                element={
+                  <RequirePermission permission="reports.view">
+                    <ReportsPage />
                   </RequirePermission>
                 }
               />

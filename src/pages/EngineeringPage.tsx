@@ -1,26 +1,20 @@
 import { FormEvent, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
+import { Progress } from "../components/Progress";
 import { toast } from "../components/toast";
 import { Badge, Button, DataTable, Field, Modal, PageHeader, SelectField, statusTone } from "../components/ui";
-import { apiRequest, ApiError } from "../services/api/client";
+import { labelize, PROJECT_STATUSES, type ProjectSummary } from "../lib/engineering";
+import { useServerTable } from "../lib/useServerTable";
+import { apiRequest, ApiError, fieldError } from "../services/api/client";
 import { can, useSession } from "../services/auth/session";
-
-interface Project {
-  id: string;
-  key: string;
-  name: string;
-  status: string;
-  priority: string;
-  department: { id: string; name: string };
-  owner: { firstName: string; lastName: string };
-  _count: { items: number };
-}
 
 interface Department {
   id: string;
   name: string;
 }
+
+const FILTERS = { Status: "status" };
 
 export function EngineeringPage() {
   const { profile } = useSession();
@@ -28,9 +22,11 @@ export function EngineeringPage() {
   const queryClient = useQueryClient();
   const [projectOpen, setProjectOpen] = useState(false);
   const [error, setError] = useState("");
+  const table = useServerTable({ filterParams: FILTERS, defaultSort: { key: "name", direction: "asc" } });
   const projects = useQuery({
-    queryKey: ["projects"],
-    queryFn: () => apiRequest<Project[]>("/engineering/projects"),
+    queryKey: ["projects", table.query],
+    queryFn: () => apiRequest<ProjectSummary[]>(`/engineering/projects?${table.query}`),
+    placeholderData: keepPreviousData,
   });
   const departments = useQuery({
     queryKey: ["departments"],
@@ -48,9 +44,7 @@ export function EngineeringPage() {
       navigate(`/engineering/${result.data.id}`);
     },
     onError: (caught) => {
-      const message = caught instanceof ApiError ? caught.message : "Could not create the project.";
-      setError(message);
-      toast(message, "error");
+      setError(caught instanceof ApiError ? caught.message : "Could not create the project.");
     },
   });
 
@@ -67,7 +61,8 @@ export function EngineeringPage() {
     });
   }
 
-  const projectRows = projects.data?.data ?? [];
+  const rows = projects.data?.data ?? [];
+  const filtered = table.search !== "" || Object.keys(table.filters).length > 0;
 
   return (
     <div className="grid gap-6">
@@ -82,21 +77,26 @@ export function EngineeringPage() {
           ) : null
         }
       />
-      {error ? <p role="alert" className="text-[13px] text-danger-ink">{error}</p> : null}
+      {projects.isError ? (
+        <p role="alert" className="text-[13px] text-danger-ink">
+          {projects.error instanceof ApiError ? projects.error.message : "Could not load projects."}
+        </p>
+      ) : null}
       <DataTable
-        rows={projectRows}
+        rows={rows}
         loading={projects.isPending}
-        empty="No projects yet. Create one to start tracking work."
+        empty={filtered ? "No projects match these filters." : "No projects yet. Create one to start tracking work."}
+        caption="Projects"
         rowKey={(project) => project.id}
+        rowLabel={(project) => `Open ${project.name}`}
         onRowClick={(project) => navigate(`/engineering/${project.id}`)}
-        searchText={(project) => `${project.name} ${project.key} ${project.department.name}`}
-        filters={[{ label: "Status", options: [...new Set(projectRows.map((project) => project.status))], value: (project) => project.status }]}
+        server={table.server(projects.data?.pagination?.total ?? 0)}
+        filters={[{ label: "Status", options: PROJECT_STATUSES }]}
         columns={[
           {
             key: "name",
             header: "Project",
             sortable: true,
-            sortValue: (project) => project.name,
             render: (project) => (
               <span>
                 <span className="block font-medium text-primary">{project.name}</span>
@@ -104,22 +104,39 @@ export function EngineeringPage() {
               </span>
             ),
           },
-          { key: "department", header: "Department", sortable: true, sortValue: (project) => project.department.name, render: (project) => project.department.name },
+          { key: "department", header: "Department", render: (project) => project.department.name },
+          { key: "owner", header: "Owner", render: (project) => `${project.owner.firstName} ${project.owner.lastName}` },
           {
-            key: "owner",
-            header: "Owner",
+            key: "status",
+            header: "Status",
             sortable: true,
-            sortValue: (project) => project.owner.lastName,
-            render: (project) => `${project.owner.firstName} ${project.owner.lastName}`,
+            render: (project) => <Badge tone={statusTone(project.status)}>{labelize(project.status)}</Badge>,
           },
-          { key: "status", header: "Status", sortable: true, sortValue: (project) => project.status, render: (project) => <Badge tone={statusTone(project.status)}>{project.status}</Badge> },
-          { key: "items", header: "Items", sortable: true, sortValue: (project) => project._count.items, render: (project) => project._count.items },
+          { key: "progress", header: "Progress", render: (project) => <Progress value={project.progress} label={`Progress of ${project.name}`} /> },
+          {
+            key: "open",
+            header: "Open",
+            render: (project) => (
+              <span>
+                {project.openCount}
+                {project.blockedCount > 0 ? <span className="ml-2 text-[12px] text-danger-ink">{project.blockedCount} blocked</span> : null}
+              </span>
+            ),
+          },
         ]}
       />
-      <Modal open={projectOpen} title="Add a project" onClose={() => setProjectOpen(false)}>
+      <Modal open={projectOpen} title="Add a project" onClose={() => setProjectOpen(false)} error={error}>
         <form onSubmit={onProject} className="grid gap-4">
-          <Field label="Name" name="name" required />
-          <Field label="Key" name="key" required />
+          <Field label="Name" name="name" required minLength={2} maxLength={120} error={fieldError(createProject.error, "name")} />
+          <Field
+            label="Key"
+            name="key"
+            required
+            pattern="[A-Za-z][A-Za-z0-9]{1,9}"
+            title="2 to 10 letters or digits, starting with a letter"
+            hint="Short code used in ticket references, such as ENG-12."
+            error={fieldError(createProject.error, "key")}
+          />
           <SelectField label="Department" name="departmentId" required>
             {departments.data?.data.map((department) => (
               <option key={department.id} value={department.id}>
@@ -127,13 +144,13 @@ export function EngineeringPage() {
               </option>
             ))}
           </SelectField>
-          <Field label="Description" name="description" />
+          <Field label="Description" name="description" maxLength={10000} />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setProjectOpen(false)} disabled={createProject.isPending}>
               Cancel
             </Button>
-            <Button type="submit" disabled={createProject.isPending}>
-              {createProject.isPending ? "Creating project" : "Create project"}
+            <Button type="submit" loading={createProject.isPending} loadingLabel="Creating project">
+              Create project
             </Button>
           </div>
         </form>

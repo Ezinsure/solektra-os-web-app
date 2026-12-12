@@ -14,16 +14,24 @@ export interface ApiFailure {
   success: false;
   message: string;
   errors?: Record<string, string[]>;
+  code?: string;
+  data?: unknown;
 }
 
 export class ApiError extends Error {
   status: number;
   errors?: Record<string, string[]>;
+  /** Machine readable reason, for example VERSION_CONFLICT. */
+  code?: string;
+  /** Extra detail from the server, such as the current ticket on a conflict. */
+  data?: unknown;
 
-  constructor(status: number, message: string, errors?: Record<string, string[]>) {
+  constructor(status: number, message: string, errors?: Record<string, string[]>, code?: string, data?: unknown) {
     super(message);
     this.status = status;
     this.errors = errors;
+    this.code = code;
+    this.data = data;
   }
 }
 
@@ -75,7 +83,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   }
   if (!response.ok || !payload.success) {
     const failure = payload as ApiFailure;
-    throw new ApiError(response.status, failure.message || "Request failed.", failure.errors);
+    throw new ApiError(response.status, failure.message || "Request failed.", failure.errors, failure.code, failure.data);
   }
   return payload as ApiSuccess<T>;
 }

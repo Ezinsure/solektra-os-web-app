@@ -66,9 +66,9 @@ export function CollaborationPage() {
   });
   const departments = useQuery({ queryKey: ["departments"], queryFn: () => apiRequest<Named[]>("/departments") });
   const projects = useQuery({
-    queryKey: ["projects"],
+    queryKey: ["projects", "options"],
     enabled: can(profile, "projects.view"),
-    queryFn: () => apiRequest<Array<Named & { key: string }>>("/engineering/projects"),
+    queryFn: () => apiRequest<Array<Named & { key: string }>>("/engineering/projects/options"),
   });
 
   const invalidate = async (result?: { message?: string }) => {

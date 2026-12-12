@@ -1,8 +1,8 @@
+/// <reference types="node" />
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 
 /** Checks that the design tokens meet WCAG 2.2 AA contrast in both themes. */
-const css = readFileSync(resolve(__dirname, "../index.css"), "utf8");
+const css = readFileSync(`${process.cwd()}/src/index.css`, "utf8");
 
 function block(selector: string) {
   const start = css.indexOf(`${selector} {`);

@@ -37,7 +37,8 @@ function BoardPreview() {
 export function AuthLayout({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
     <div className="relative min-h-screen overflow-hidden bg-cloud text-ink">
-      <div aria-hidden="true" className="auth-shape absolute inset-y-0 right-0 hidden w-[56%] bg-primary lg:block" />
+      {/* The width equals the right column of the grid below (56% of the 1440px content box), so the text always clears the edge. */}
+      <div aria-hidden="true" className="auth-shape absolute inset-y-0 right-0 hidden w-[min(56vw,calc(50vw+86.4px))] bg-primary lg:block" />
       <div aria-hidden="true" className="auth-accent absolute top-0 right-0 h-28 w-28 bg-primary lg:hidden" />
       <div className="relative mx-auto grid min-h-screen w-full max-w-[1440px] lg:grid-cols-[minmax(0,44fr)_minmax(0,56fr)]">
         <main className="flex items-center justify-center px-4 py-12 sm:px-8">
@@ -50,7 +51,7 @@ export function AuthLayout({ title, description, children }: { title: string; de
             {children}
           </div>
         </main>
-        <aside className="hidden items-center py-12 pr-12 pl-[18%] text-on-accent lg:flex" aria-label="About Solektra OS">
+        <aside className="hidden items-center py-12 pr-10 pl-[26%] text-on-accent lg:flex" aria-label="About Solektra OS">
           <div className="grid w-full max-w-[560px] gap-8">
             <div className="grid gap-3">
               <p className="text-[13px] font-medium tracking-wide opacity-90">Solektra OS</p>

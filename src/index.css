@@ -194,7 +194,8 @@ textarea:focus-visible {
 
 /* Sign-in brand shape: a diagonal, rough-edged block on the right. It never fills the page. */
 .auth-shape {
-  clip-path: polygon(30% 0, 100% 0, 100% 100%, 0 100%, 11% 82%, 4% 66%, 15% 48%, 7% 30%, 19% 17%);
+  /* The rough edge stays within the left 22% of the shape. The sign-in text starts to the right of that. */
+  clip-path: polygon(22% 0, 100% 0, 100% 100%, 0 100%, 9% 82%, 3% 66%, 12% 48%, 5% 30%, 14% 17%);
 }
 
 .auth-accent {

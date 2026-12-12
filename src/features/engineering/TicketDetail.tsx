@@ -211,6 +211,13 @@ export function TicketDetail({ projectId, workId, layout }: TicketDetailProps) {
           {fullName(item.reporter)}
         </span>
       </Row>
+      {item.sourceMeeting ? (
+        <Row label="From meeting">
+          <Link to={`/meetings/${item.sourceMeeting.id}`} className="text-primary hover:underline">
+            {item.sourceMeeting.title}
+          </Link>
+        </Row>
+      ) : null}
       <Row label="Due date">
         <span className="flex items-center gap-2">
           <input

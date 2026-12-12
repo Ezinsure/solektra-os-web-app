@@ -50,6 +50,8 @@ export interface WorkItem {
   assignee: Person | null;
   reporter: Person;
   commentCount: number;
+  /** Set when the task was created from a meeting summary point. */
+  sourceMeeting?: { id: string; title: string } | null;
 }
 
 export interface WorkLink {

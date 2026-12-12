@@ -8,11 +8,12 @@ import { Badge, Button, PageHeader, statusTone } from "../components/ui";
 import { EditMeetingDialog } from "../features/meetings/MeetingDialogs";
 import { AgendaSection, DecisionsSection, ParticipantsSection } from "../features/meetings/MeetingSections";
 import { meetingQuery } from "../features/meetings/queries";
+import { SummaryTab } from "../features/meetings/summary/SummaryTab";
 import { fullName, labelize } from "../lib/engineering";
 import { formatDateTime } from "../lib/format";
 import { ApiError } from "../services/api/client";
 
-type Tab = "agenda" | "participants" | "decisions";
+type Tab = "agenda" | "summary" | "participants" | "decisions";
 
 function Meta({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -100,11 +101,20 @@ export function MeetingPage() {
         onChange={(id) => setTab(id as Tab)}
         tabs={[
           { id: "agenda", label: "Agenda", count: meeting.agendaItems.length },
+          { id: "summary", label: "Summary" },
           { id: "participants", label: "Participants", count: meeting.participants.length },
           { id: "decisions", label: "Decisions", count: meeting.decisions.length },
         ]}
       >
-        {tab === "agenda" ? <AgendaSection meeting={meeting} /> : tab === "participants" ? <ParticipantsSection meeting={meeting} /> : <DecisionsSection meeting={meeting} />}
+        {tab === "agenda" ? (
+          <AgendaSection meeting={meeting} />
+        ) : tab === "summary" ? (
+          <SummaryTab meetingId={meeting.id} projectId={meeting.project?.id ?? null} />
+        ) : tab === "participants" ? (
+          <ParticipantsSection meeting={meeting} />
+        ) : (
+          <DecisionsSection meeting={meeting} />
+        )}
       </Tabs>
       <EditMeetingDialog meeting={meeting} open={editOpen} onClose={() => setEditOpen(false)} />
     </div>

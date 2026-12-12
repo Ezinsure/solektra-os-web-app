@@ -130,7 +130,7 @@ export function ReportsPage() {
           </form>
         }
       />
-      {error ? <p className="text-[13px] text-danger">{error}</p> : null}
+      {error ? <p role="alert" className="text-[13px] text-danger-ink">{error}</p> : null}
       <Panel title="Metric definitions">
         <ul className="grid gap-3">
           {definitions.data?.data.map((metric) => (
@@ -173,8 +173,8 @@ export function ReportsPage() {
             {engineering.data.data.trends.map((point) => (
               <div key={point.period} className="flex min-w-10 flex-1 flex-col items-center gap-2">
                 <div className="flex h-36 w-full items-end justify-center gap-1">
-                  <div className="w-3 rounded-t-lg bg-primary/25" style={{ height: `${Math.max(4, (point.created / maxTrend) * 100)}%` }} />
-                  <div className="w-3 rounded-t-lg bg-primary" style={{ height: `${Math.max(point.completed === 0 ? 0 : 4, (point.completed / maxTrend) * 100)}%` }} />
+                  <div className="w-3 bg-primary/25" style={{ height: `${Math.max(4, (point.created / maxTrend) * 100)}%` }} />
+                  <div className="w-3 bg-primary" style={{ height: `${Math.max(point.completed === 0 ? 0 : 4, (point.completed / maxTrend) * 100)}%` }} />
                 </div>
                 <span className="text-[11px] text-neutral">{point.period.slice(5)}</span>
               </div>
@@ -241,7 +241,7 @@ export function ReportsPage() {
           </div>
         </Panel>
       ) : null}
-      <Modal open={Boolean(healthProject)} title={healthProject ? `Health for ${healthProject.name}` : "Project health"} onClose={() => setHealthProject(null)}>
+      <Modal error={error} open={Boolean(healthProject)} title={healthProject ? `Health for ${healthProject.name}` : "Project health"} onClose={() => setHealthProject(null)}>
         <form
           className="grid gap-4"
           onSubmit={(event) => {
@@ -270,7 +270,7 @@ export function ReportsPage() {
 
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
-    <article className="bg-white px-4 py-3">
+    <article className="bg-surface px-4 py-3">
       <p className="text-[12px] text-neutral">{label}</p>
       <p className="text-[22px] font-semibold tracking-[-0.03em] tabular-nums">{value}</p>
     </article>

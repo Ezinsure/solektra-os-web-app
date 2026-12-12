@@ -1,37 +1,42 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { Shell } from "../components/Shell";
-import { AuditPage } from "../pages/AuditPage";
-import { CollaborationPage } from "../pages/CollaborationPage";
-import { CompanyPage } from "../pages/CompanyPage";
-import { EngineeringPage } from "../pages/EngineeringPage";
-import { HomePage } from "../pages/HomePage";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { lazy, Suspense, type ReactNode } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { ErrorBoundary } from "../components/ErrorBoundary";
+import { StartupScreen } from "../components/Skeleton";
+import { Toaster } from "../components/toast";
+import { ThemeProvider } from "../lib/theme";
 import { LoginPage } from "../pages/LoginPage";
 import { ForgotPasswordPage, ResetPasswordPage } from "../pages/PasswordResetPage";
-import { PeoplePage } from "../pages/PeoplePage";
-import { ProjectPage } from "../pages/ProjectPage";
-import { ProfilePage } from "../pages/ProfilePage";
-import { ReportsPage } from "../pages/ReportsPage";
-import { WorkspacePage } from "../pages/WorkspacePage";
-import { Toaster } from "../components/toast";
 import { can, SessionProvider, useSession } from "../services/auth/session";
+import { queryClient } from "../services/queryClient";
 
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 20_000 } },
-});
+// Every signed-in screen loads on demand, so the sign-in page stays small.
+const Shell = lazy(() => import("../components/Shell").then((module) => ({ default: module.Shell })));
+const AuditPage = lazy(() => import("../pages/AuditPage").then((module) => ({ default: module.AuditPage })));
+const CollaborationPage = lazy(() => import("../pages/CollaborationPage").then((module) => ({ default: module.CollaborationPage })));
+const CompanyPage = lazy(() => import("../pages/CompanyPage").then((module) => ({ default: module.CompanyPage })));
+const EngineeringPage = lazy(() => import("../pages/EngineeringPage").then((module) => ({ default: module.EngineeringPage })));
+const HomePage = lazy(() => import("../pages/HomePage").then((module) => ({ default: module.HomePage })));
+const PeoplePage = lazy(() => import("../pages/PeoplePage").then((module) => ({ default: module.PeoplePage })));
+const ProfilePage = lazy(() => import("../pages/ProfilePage").then((module) => ({ default: module.ProfilePage })));
+const ProjectPage = lazy(() => import("../pages/ProjectPage").then((module) => ({ default: module.ProjectPage })));
+const ReportsPage = lazy(() => import("../pages/ReportsPage").then((module) => ({ default: module.ReportsPage })));
+const WorkspacePage = lazy(() => import("../pages/WorkspacePage").then((module) => ({ default: module.WorkspacePage })));
 
-function RequireAuth({ children }: { children: React.ReactNode }) {
+function RequireAuth({ children }: { children: ReactNode }) {
   const { profile, loading } = useSession();
+  const location = useLocation();
   if (loading) {
-    return <p className="p-8 text-[14px] text-neutral">Loading Solektra OS</p>;
+    return <StartupScreen />;
   }
   if (!profile) {
-    return <Navigate to="/login" replace />;
+    // The sign-in page returns the user to this location afterwards.
+    return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
   }
   return children;
 }
 
-function RequirePermission({ permission, children }: { permission: string; children: React.ReactNode }) {
+function RequirePermission({ permission, children }: { permission: string; children: ReactNode }) {
   const { profile } = useSession();
   if (!can(profile, permission)) {
     return <Navigate to="/" replace />;
@@ -39,87 +44,97 @@ function RequirePermission({ permission, children }: { permission: string; child
   return children;
 }
 
+function Guarded({ permission, children }: { permission: string; children: ReactNode }) {
+  return <RequirePermission permission={permission}>{children}</RequirePermission>;
+}
+
 export function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <SessionProvider>
-        <Toaster />
-        <BrowserRouter>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-            <Route path="/reset-password" element={<ResetPasswordPage />} />
-            <Route
-              element={
-                <RequireAuth>
-                  <Shell />
-                </RequireAuth>
-              }
-            >
-              <Route index element={<HomePage />} />
-              <Route
-                path="people"
-                element={
-                  <RequirePermission permission="users.view">
-                    <PeoplePage />
-                  </RequirePermission>
-                }
-              />
-              <Route
-                path="engineering"
-                element={
-                  <RequirePermission permission="projects.view">
-                    <EngineeringPage />
-                  </RequirePermission>
-                }
-              />
-              <Route
-                path="engineering/:projectId"
-                element={
-                  <RequirePermission permission="projects.view">
-                    <ProjectPage />
-                  </RequirePermission>
-                }
-              />
-              <Route
-                path="collaboration"
-                element={
-                  <RequirePermission permission="meetings.view">
-                    <CollaborationPage />
-                  </RequirePermission>
-                }
-              />
-              <Route
-                path="company"
-                element={
-                  <RequirePermission permission="departments.view">
-                    <CompanyPage />
-                  </RequirePermission>
-                }
-              />
-              <Route
-                path="reports"
-                element={
-                  <RequirePermission permission="reports.view">
-                    <ReportsPage />
-                  </RequirePermission>
-                }
-              />
-              <Route
-                path="audit"
-                element={
-                  <RequirePermission permission="audit.view">
-                    <AuditPage />
-                  </RequirePermission>
-                }
-              />
-              <Route path="workspace" element={<WorkspacePage />} />
-              <Route path="profile" element={<ProfilePage />} />
-            </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </BrowserRouter>
-      </SessionProvider>
-    </QueryClientProvider>
+    <ErrorBoundary scope="app">
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <SessionProvider>
+            <Toaster />
+            <BrowserRouter>
+              <Suspense fallback={<StartupScreen />}>
+                <Routes>
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                  <Route path="/reset-password" element={<ResetPasswordPage />} />
+                  <Route
+                    element={
+                      <RequireAuth>
+                        <Shell />
+                      </RequireAuth>
+                    }
+                  >
+                    <Route index element={<HomePage />} />
+                    <Route
+                      path="people"
+                      element={
+                        <Guarded permission="users.view">
+                          <PeoplePage />
+                        </Guarded>
+                      }
+                    />
+                    <Route
+                      path="engineering"
+                      element={
+                        <Guarded permission="projects.view">
+                          <EngineeringPage />
+                        </Guarded>
+                      }
+                    />
+                    <Route
+                      path="engineering/:projectId"
+                      element={
+                        <Guarded permission="projects.view">
+                          <ProjectPage />
+                        </Guarded>
+                      }
+                    />
+                    <Route
+                      path="collaboration"
+                      element={
+                        <Guarded permission="meetings.view">
+                          <CollaborationPage />
+                        </Guarded>
+                      }
+                    />
+                    <Route
+                      path="company"
+                      element={
+                        <Guarded permission="departments.view">
+                          <CompanyPage />
+                        </Guarded>
+                      }
+                    />
+                    <Route
+                      path="reports"
+                      element={
+                        <Guarded permission="reports.view">
+                          <ReportsPage />
+                        </Guarded>
+                      }
+                    />
+                    <Route
+                      path="audit"
+                      element={
+                        <Guarded permission="audit.view">
+                          <AuditPage />
+                        </Guarded>
+                      }
+                    />
+                    <Route path="workspace" element={<WorkspacePage />} />
+                    <Route path="profile" element={<ProfilePage />} />
+                  </Route>
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
+            </BrowserRouter>
+          </SessionProvider>
+        </QueryClientProvider>
+      </ThemeProvider>
+    </ErrorBoundary>
   );
 }

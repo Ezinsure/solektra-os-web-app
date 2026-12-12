@@ -8,7 +8,7 @@ import { useSession } from "../services/auth/session";
 function AuthCard({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-cloud px-4 py-10">
-      <section className="grid w-full max-w-[420px] gap-5 rounded-md border border-line bg-white px-6 py-8 sm:px-8 sm:py-10">
+      <section className="grid w-full max-w-[420px] gap-5 rounded-panel border border-line bg-surface px-6 py-8 sm:px-8 sm:py-10">
         <div className="flex items-center gap-3">
           <Logo size={36} />
           <div>
@@ -72,7 +72,7 @@ export function ForgotPasswordPage() {
       ) : (
         <form onSubmit={onSubmit} className="grid gap-4">
           <Field label="Email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
-          {error ? <p className="text-[13px] text-danger">{error}</p> : null}
+          {error ? <p role="alert" className="text-[13px] text-danger-ink">{error}</p> : null}
           <Button type="submit" disabled={submitting || loading}>
             {submitting ? "Sending" : "Send reset instructions"}
           </Button>
@@ -127,7 +127,7 @@ export function ResetPasswordPage() {
           <Field label="Reset token" autoComplete="one-time-code" value={token} onChange={(event) => setToken(event.target.value)} required />
           <PasswordField label="New password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
           <PasswordField label="Confirm password" autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} required />
-          {error ? <p className="text-[13px] text-danger">{error}</p> : null}
+          {error ? <p role="alert" className="text-[13px] text-danger-ink">{error}</p> : null}
           <Button type="submit" disabled={submitting || loading}>
             {submitting ? "Saving" : "Update password"}
           </Button>

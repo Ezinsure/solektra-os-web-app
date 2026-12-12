@@ -1,10 +1,16 @@
-import { BarChart3, Bell, Building2, ChevronRight, ClipboardList, FolderKanban, House, LogOut, Menu, MessagesSquare, Search, Settings, Users, X } from "lucide-react";
-import { createContext, FormEvent, useContext, useEffect, useState } from "react";
+import { BarChart3, Bell, Building2, ChevronRight, ClipboardList, FolderKanban, House, LogOut, Menu, MessagesSquare, Monitor, Moon, Search, Settings, Sun, Users, X } from "lucide-react";
+import { createContext, FormEvent, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { useTheme, type ThemePreference } from "../lib/theme";
 import { apiRequest } from "../services/api/client";
 import { can, useSession, type SessionProfile } from "../services/auth/session";
+import { Avatar } from "./Avatar";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { Logo } from "./Logo";
+import { Popover } from "./Popover";
+import { PageSkeleton } from "./Skeleton";
+import { useDialog } from "./useDialog";
 
 const destinations = [
   { to: "/", label: "Overview", icon: House, permission: null, end: true },
@@ -52,8 +58,16 @@ function Breadcrumb({ detail }: { detail: string | null }) {
         const current = index === trail.length - 1;
         return (
           <span key={`${crumb.to}-${crumb.label}`} className="inline-flex items-center gap-1.5">
-            {index > 0 ? <ChevronRight size={14} /> : null}
-            {current ? <span className="font-medium text-ink">{crumb.label}</span> : <Link to={crumb.to}>{crumb.label}</Link>}
+            {index > 0 ? <ChevronRight size={14} aria-hidden="true" /> : null}
+            {current ? (
+              <span className="font-medium text-ink" aria-current="page">
+                {crumb.label}
+              </span>
+            ) : (
+              <Link to={crumb.to} className="hover:text-ink">
+                {crumb.label}
+              </Link>
+            )}
           </span>
         );
       })}
@@ -62,7 +76,7 @@ function Breadcrumb({ detail }: { detail: string | null }) {
 }
 
 function navClass(isActive: boolean) {
-  return `flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-[14px] font-medium ${isActive ? "bg-[#eef2ff] text-primary" : "text-neutral hover:bg-cloud hover:text-ink"}`;
+  return `flex items-center gap-3 rounded-control px-3 py-2.5 text-[14px] font-medium ${isActive ? "bg-primary-soft text-primary" : "text-neutral hover:bg-cloud hover:text-ink"}`;
 }
 
 function SidebarNav({ profile, onNavigate, reserveClose = false }: { profile: SessionProfile; onNavigate?: () => void; reserveClose?: boolean }) {
@@ -75,29 +89,71 @@ function SidebarNav({ profile, onNavigate, reserveClose = false }: { profile: Se
           <p className="truncate text-[12px] text-neutral">Solektra Rwanda</p>
         </div>
       </div>
-      <nav className="grid gap-1 p-3">
+      <nav aria-label="Main" className="grid gap-1 p-3">
         {destinations.map((item) =>
           item.permission && !can(profile, item.permission) ? null : (
             <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => navClass(isActive)} onClick={onNavigate}>
-              <item.icon size={18} strokeWidth={1.75} />
+              <item.icon size={18} strokeWidth={1.75} aria-hidden="true" />
               {item.label}
             </NavLink>
           ),
         )}
       </nav>
       <NavLink to="/profile" className={({ isActive }) => `mx-3 mt-auto mb-3 ${navClass(isActive)}`} onClick={onNavigate}>
-        <Settings size={18} strokeWidth={1.75} />
+        <Settings size={18} strokeWidth={1.75} aria-hidden="true" />
         Profile
       </NavLink>
     </>
   );
 }
 
+function MobileNav({ profile, onClose }: { profile: SessionProfile; onClose: () => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useDialog(true, ref, onClose);
+  return (
+    <div className="fixed inset-0 z-40 lg:hidden">
+      <button type="button" tabIndex={-1} aria-label="Close navigation" className="absolute inset-0 bg-scrim" onClick={onClose} />
+      <aside ref={ref} role="dialog" aria-modal="true" aria-label="Navigation" tabIndex={-1} className="relative flex h-full w-72 max-w-[85vw] flex-col border-r border-line bg-surface outline-none">
+        <button type="button" data-dialog-close aria-label="Close navigation" className="absolute top-4 right-3 z-10 rounded-control p-1 text-neutral hover:bg-cloud hover:text-ink" onClick={onClose}>
+          <X size={16} />
+        </button>
+        <SidebarNav profile={profile} reserveClose onNavigate={onClose} />
+      </aside>
+    </div>
+  );
+}
+
+const themeOptions: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
+  { value: "system", label: "System", icon: Monitor },
+  { value: "light", label: "Light", icon: Sun },
+  { value: "dark", label: "Dark", icon: Moon },
+];
+
+function ThemeChoice() {
+  const { preference, setPreference } = useTheme();
+  return (
+    <div role="radiogroup" aria-label="Theme" className="mx-1 my-1 grid grid-cols-3 border border-line">
+      {themeOptions.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          role="radio"
+          aria-checked={preference === option.value}
+          className={`flex flex-col items-center gap-1 px-2 py-2 text-[11px] not-first:border-l not-first:border-line ${preference === option.value ? "bg-primary-soft text-primary" : "text-neutral hover:bg-cloud hover:text-ink"}`}
+          onClick={() => setPreference(option.value)}
+        >
+          <option.icon size={14} aria-hidden="true" />
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Shell() {
   const { profile, logout } = useSession();
   const navigate = useNavigate();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [notesOpen, setNotesOpen] = useState(false);
+  const { pathname } = useLocation();
   const [navOpen, setNavOpen] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const notifications = useQuery({
@@ -111,14 +167,12 @@ export function Shell() {
         event.preventDefault();
         document.querySelector<HTMLInputElement>("header input[name='q']")?.focus();
       }
-      if (event.key === "Escape") setNavOpen(false);
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
   const unread = notifications.data?.data.filter((item) => !item.readAt).length ?? 0;
   if (!profile) return null;
-  const initials = `${profile.firstName.slice(0, 1)}${profile.lastName.slice(0, 1)}`.toUpperCase();
 
   function onSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -128,112 +182,101 @@ export function Shell() {
 
   return (
     <div className="flex h-screen bg-cloud text-ink">
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-white lg:flex">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[80] focus:bg-surface focus:px-3 focus:py-2 focus:text-[13px] focus:font-medium">
+        Skip to content
+      </a>
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex">
         <SidebarNav profile={profile} />
       </aside>
-      {navOpen ? (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <button type="button" aria-label="Close navigation" className="absolute inset-0 cursor-pointer bg-[#17212f]/40" onClick={() => setNavOpen(false)} />
-          <aside className="relative flex h-full w-72 max-w-[85vw] flex-col bg-white">
-            <button
-              type="button"
-              aria-label="Close"
-              className="absolute top-4 right-3 z-10 cursor-pointer rounded-md p-1 text-neutral hover:bg-cloud hover:text-ink"
-              onClick={() => setNavOpen(false)}
-            >
-              <X size={16} />
-            </button>
-            <SidebarNav profile={profile} reserveClose onNavigate={() => setNavOpen(false)} />
-          </aside>
-        </div>
-      ) : null}
+      {navOpen ? <MobileNav profile={profile} onClose={() => setNavOpen(false)} /> : null}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center gap-3 border-b border-line bg-white px-4 py-3 lg:h-16 lg:flex-nowrap lg:px-6 lg:py-0">
+        <header className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3 lg:h-16 lg:flex-nowrap lg:px-6 lg:py-0">
           <button
             type="button"
             aria-label="Open navigation"
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-md text-neutral hover:bg-cloud hover:text-ink lg:hidden"
-            onClick={() => {
-              setNavOpen(true);
-              setMenuOpen(false);
-              setNotesOpen(false);
-            }}
+            className="flex h-10 w-10 items-center justify-center rounded-control text-neutral hover:bg-cloud hover:text-ink lg:hidden"
+            onClick={() => setNavOpen(true)}
           >
             <Menu size={18} />
           </button>
           <p className="text-[15px] font-semibold tracking-[-0.02em] lg:hidden">Solektra OS</p>
-          <form onSubmit={onSearch} className="relative order-last w-full min-w-0 lg:order-none lg:ml-auto lg:w-80">
-            <Search size={15} className="absolute top-1/2 left-3 -translate-y-1/2 text-neutral" />
+          <form onSubmit={onSearch} role="search" className="relative order-last w-full min-w-0 lg:order-none lg:ml-auto lg:w-80">
+            <Search size={15} className="absolute top-1/2 left-3 -translate-y-1/2 text-neutral" aria-hidden="true" />
             <input
               name="q"
+              type="search"
+              aria-label="Search"
               placeholder="Search"
-              className="w-full rounded-md border border-line bg-cloud py-2 pr-3 pl-9 text-[13px] outline-none focus:border-primary focus:bg-white sm:pr-16"
+              className="w-full rounded-control border border-line bg-cloud py-2 pr-3 pl-9 text-[13px] outline-none focus:border-primary focus:bg-surface sm:pr-16"
             />
-            <span className="absolute top-1/2 right-3 hidden -translate-y-1/2 rounded-md border border-line bg-white px-1.5 py-0.5 text-[10px] text-neutral sm:inline">
-              Ctrl K
-            </span>
+            <kbd className="absolute top-1/2 right-3 hidden -translate-y-1/2 rounded-control border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] text-neutral sm:inline">Ctrl K</kbd>
           </form>
           <div className="ml-auto flex items-center gap-1 lg:ml-0">
             {can(profile, "notifications.view") ? (
-              <div className="relative">
-                <button
-                  type="button"
-                  aria-label="Notifications"
-                  className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-md text-neutral hover:bg-cloud hover:text-ink"
-                  onClick={() => {
-                    setNotesOpen((open) => !open);
-                    setMenuOpen(false);
-                  }}
-                >
-                  <Bell size={18} strokeWidth={1.75} />
-                  {unread > 0 ? <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-danger" /> : null}
-                </button>
-                {notesOpen ? (
-                  <div className="absolute right-0 z-20 mt-2 w-[min(20rem,calc(100vw-1.5rem))] rounded-md border border-line bg-white p-2 shadow-pop">
-                    {(notifications.data?.data.length ?? 0) === 0 ? <p className="px-3 py-4 text-[13px] text-neutral">No notifications.</p> : null}
+              <Popover
+                label="Notifications"
+                panelClassName="w-[min(20rem,calc(100vw-1.5rem))]"
+                renderTrigger={({ ref, ...triggerProps }) => (
+                  <button
+                    {...triggerProps}
+                    ref={ref}
+                    type="button"
+                    aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+                    className="relative flex h-10 w-10 items-center justify-center rounded-control text-neutral hover:bg-cloud hover:text-ink"
+                  >
+                    <Bell size={18} strokeWidth={1.75} aria-hidden="true" />
+                    {unread > 0 ? <span aria-hidden="true" className="absolute top-2 right-2 h-2 w-2 rounded-full bg-danger" /> : null}
+                  </button>
+                )}
+              >
+                {() => (
+                  <ul className="grid">
+                    {(notifications.data?.data.length ?? 0) === 0 ? <li className="px-3 py-4 text-[13px] text-neutral">No notifications.</li> : null}
                     {notifications.data?.data.slice(0, 6).map((item) => (
-                      <p key={item.id} className="rounded-md px-3 py-2 text-[13px]">
+                      <li key={item.id} className="border-line px-3 py-2 text-[13px] not-first:border-t">
                         <span className="block font-medium">{item.title}</span>
                         <span className="text-neutral">{item.body}</span>
-                      </p>
+                      </li>
                     ))}
-                  </div>
-                ) : null}
-              </div>
+                  </ul>
+                )}
+              </Popover>
             ) : null}
-            <div className="relative">
-              <button
-                type="button"
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#eef2ff] text-[12px] font-semibold text-primary"
-                aria-label="Account"
-                onClick={() => {
-                  setMenuOpen((open) => !open);
-                  setNotesOpen(false);
-                }}
-              >
-                {initials}
-              </button>
-              {menuOpen ? (
-                <div className="absolute right-0 z-20 mt-2 w-56 rounded-md border border-line bg-white p-2 shadow-pop">
-                  <p className="px-3 py-2 text-[13px] font-medium">
+            <Popover
+              label="Account"
+              panelClassName="w-60"
+              renderTrigger={({ ref, ...triggerProps }) => (
+                <button {...triggerProps} ref={ref} type="button" aria-label="Account" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-cloud">
+                  <Avatar firstName={profile.firstName} lastName={profile.lastName} id={profile.id} />
+                </button>
+              )}
+            >
+              {(close) => (
+                <div className="grid">
+                  <p className="px-3 pt-2 text-[13px] font-medium">
                     {profile.firstName} {profile.lastName}
                   </p>
-                  <p className="truncate px-3 pb-2 text-[12px] text-neutral">{profile.email}</p>
-                  <NavLink to="/profile" className="block cursor-pointer rounded-md px-3 py-2 text-[13px] hover:bg-cloud" onClick={() => setMenuOpen(false)}>
+                  <p className="truncate border-b border-line px-3 pb-2 text-[12px] text-neutral">{profile.email}</p>
+                  <ThemeChoice />
+                  <NavLink to="/profile" className="block rounded-control border-t border-line px-3 py-2 text-[13px] hover:bg-cloud" onClick={close}>
                     Profile
                   </NavLink>
-                  <button type="button" className="flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-[13px] text-neutral hover:bg-cloud" onClick={() => void logout()}>
-                    <LogOut size={14} /> Sign out
+                  <button type="button" className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-[13px] text-neutral hover:bg-cloud hover:text-ink" onClick={() => void logout()}>
+                    <LogOut size={14} aria-hidden="true" /> Sign out
                   </button>
                 </div>
-              ) : null}
-            </div>
+              )}
+            </Popover>
           </div>
         </header>
-        <main className="min-h-0 flex-1 overflow-auto px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
+        <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-auto px-4 py-5 outline-none sm:px-6 lg:px-8 lg:py-6">
           <Breadcrumb detail={detail} />
           <PageDetailContext.Provider value={setDetail}>
-            <Outlet />
+            <ErrorBoundary resetKey={pathname}>
+              <Suspense fallback={<PageSkeleton />}>
+                <Outlet />
+              </Suspense>
+            </ErrorBoundary>
           </PageDetailContext.Provider>
         </main>
       </div>

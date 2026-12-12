@@ -89,7 +89,7 @@ export function WorkspacePage() {
         description="Search, files, notifications, and shared platform services."
         action={can(profile, "files.manage") ? <Button type="button" onClick={() => setUploadOpen(true)}>Upload file</Button> : null}
       />
-      {error ? <p className="text-[13px] text-danger">{error}</p> : null}
+      {error ? <p role="alert" className="text-[13px] text-danger-ink">{error}</p> : null}
       <Panel title="Search">
         <form
           className="flex items-end gap-3"
@@ -181,7 +181,7 @@ export function WorkspacePage() {
           </ul>
         </Panel>
       ) : null}
-      <Modal open={uploadOpen} title="Upload a file" onClose={() => setUploadOpen(false)}>
+      <Modal error={error} open={uploadOpen} title="Upload a file" onClose={() => setUploadOpen(false)}>
         <form
           className="grid gap-4"
           onSubmit={(event) => {
@@ -191,7 +191,7 @@ export function WorkspacePage() {
         >
           <label className="grid gap-1.5 text-[13px]">
             <span className="font-medium">Department</span>
-            <select name="departmentId" required className="rounded-[10px] border border-line bg-white px-3 py-2.5 text-[14px]">
+            <select name="departmentId" required className="rounded-control border border-line bg-surface px-3 py-2.5 text-[14px]">
               {profile?.departments.map((department) => (
                 <option key={department.id} value={department.id}>
                   {department.name}

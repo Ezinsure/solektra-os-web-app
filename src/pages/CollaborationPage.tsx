@@ -165,7 +165,7 @@ export function CollaborationPage() {
           </div>
         }
       />
-      {error ? <p className="text-[13px] text-danger">{error}</p> : null}
+      {error ? <p role="alert" className="text-[13px] text-danger-ink">{error}</p> : null}
       <DataTable
         rows={meetingRows}
         loading={meetings.isPending}

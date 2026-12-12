@@ -135,7 +135,7 @@ export function ProjectPage() {
           </div>
         }
       />
-      {error ? <p className="text-[13px] text-danger">{error}</p> : null}
+      {error ? <p role="alert" className="text-[13px] text-danger-ink">{error}</p> : null}
       {can(profile, "tasks.view") ? (
         <DataTable
           rows={work.data?.data ?? []}
@@ -162,7 +162,7 @@ export function ProjectPage() {
                   aria-label={`Assignee for ${item.reference}`}
                   value={item.assignee?.id ?? ""}
                   onChange={(event) => updateWork.mutate({ id: item.id, assigneeId: event.target.value || null })}
-                  className="max-w-44 cursor-pointer rounded-md border border-line bg-white px-2 py-1 text-[13px]"
+                  className="max-w-44 rounded-control border border-line bg-surface px-2 py-1 text-[13px]"
                 >
                   <option value="">Unassigned</option>
                   {assignees.map((person) => (
@@ -181,7 +181,7 @@ export function ProjectPage() {
                   aria-label={`Status for ${item.reference}`}
                   value={item.status}
                   onChange={(event) => updateWork.mutate({ id: item.id, status: event.target.value })}
-                  className="cursor-pointer rounded-md border border-line bg-white px-2 py-1 text-[13px]"
+                  className="rounded-control border border-line bg-surface px-2 py-1 text-[13px]"
                 >
                   {(item.kind === "BUG" ? BUG_STATUSES : TASK_STATUSES).map((status) => (
                     <option key={status} value={status}>

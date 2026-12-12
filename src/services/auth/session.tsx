@@ -1,5 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { apiRequest, refreshCsrf, setCsrfToken } from "../api/client";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { toast } from "../../components/toast";
+import { apiRequest, refreshCsrf, SESSION_EXPIRED_EVENT, setCsrfToken } from "../api/client";
+import { queryClient } from "../queryClient";
 
 export interface Grant {
   permission: string;
@@ -37,6 +39,11 @@ export function can(profile: SessionProfile | null, permission: string) {
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<SessionProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const signedIn = useRef(false);
+
+  useEffect(() => {
+    signedIn.current = profile !== null;
+  }, [profile]);
 
   const refresh = useCallback(async () => {
     try {
@@ -53,6 +60,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, [refresh]);
 
+  useEffect(() => {
+    function onExpired() {
+      if (!signedIn.current) return;
+      signedIn.current = false;
+      setCsrfToken(null);
+      queryClient.clear();
+      setProfile(null);
+      toast("Your session has ended. Sign in again to continue.", "warning");
+    }
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, []);
+
   async function login(email: string, password: string) {
     await refreshCsrf();
     const result = await apiRequest<{ csrfToken: string; user: SessionProfile }>("/auth/login", {
@@ -60,18 +80,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ email, password }),
     });
     setCsrfToken(result.data.csrfToken);
+    queryClient.clear();
     await refresh();
   }
 
   async function logout() {
     await apiRequest("/auth/logout", { method: "POST" });
     setCsrfToken(null);
+    queryClient.clear();
     setProfile(null);
   }
 
-  return (
-    <SessionContext.Provider value={{ profile, loading, refresh, login, logout }}>{children}</SessionContext.Provider>
-  );
+  return <SessionContext.Provider value={{ profile, loading, refresh, login, logout }}>{children}</SessionContext.Provider>;
 }
 
 export function useSession() {

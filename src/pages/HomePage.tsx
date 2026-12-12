@@ -40,7 +40,7 @@ export function HomePage() {
         description={`${profile.firstName}, your work for ${profile.departments.map((department) => department.name).join(", ") || "Solektra Rwanda"}.`}
       />
       {canViewTasks ? (
-        <section className="grid grid-cols-2 overflow-hidden rounded-md border border-line bg-white lg:grid-cols-4">
+        <section className="grid grid-cols-2 overflow-hidden rounded-panel border border-line bg-surface lg:grid-cols-4">
           {metrics.map((metric, index) => (
             <article
               key={metric.label}
@@ -58,7 +58,7 @@ export function HomePage() {
           ))}
         </section>
       ) : null}
-      <section className="grid overflow-hidden rounded-md border border-line bg-white xl:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.8fr)]">
+      <section className="grid overflow-hidden rounded-panel border border-line bg-surface xl:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.8fr)]">
         <div className="border-b border-line p-4 sm:p-5 xl:border-r xl:border-b-0">
           <h2 className="text-[15px] font-semibold">Assigned work</h2>
           {bars.length === 0 ? <p className="mt-4 text-[14px] text-neutral">No assigned work yet.</p> : null}

@@ -160,7 +160,7 @@ export function PeoplePage() {
               </option>
             ))}
           </SelectField>
-          {error ? <p className="text-[13px] text-danger">{error}</p> : null}
+          {error ? <p role="alert" className="text-[13px] text-danger-ink">{error}</p> : null}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
               Cancel

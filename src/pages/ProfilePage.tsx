@@ -63,13 +63,13 @@ export function ProfilePage() {
             </dd>
           </div>
         </dl>
-        {message ? <p className="mt-4 text-[13px] text-teal">{message}</p> : null}
+        {message ? <p role="status" className="mt-4 text-[13px] text-teal-ink">{message}</p> : null}
       </Panel>
       <Modal open={open} title="Change password" onClose={() => setOpen(false)}>
         <form onSubmit={onSubmit} className="grid gap-4">
           <PasswordField label="Current password" name="currentPassword" required autoComplete="current-password" />
           <PasswordField label="New password" name="newPassword" required minLength={10} autoComplete="new-password" />
-          {error ? <p className="text-[13px] text-danger">{error}</p> : null}
+          {error ? <p role="alert" className="text-[13px] text-danger-ink">{error}</p> : null}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
               Cancel

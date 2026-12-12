@@ -27,6 +27,15 @@ export class ApiError extends Error {
   }
 }
 
+/** Fired when a signed-in request is answered with 401, meaning the session ended. */
+export const SESSION_EXPIRED_EVENT = "solektra:session-expired";
+
+/** Returns the first server-side validation message for a field, if the error carries one. */
+export function fieldError(error: unknown, field: string): string | undefined {
+  if (error instanceof ApiError) return error.errors?.[field]?.[0];
+  return undefined;
+}
+
 const API_URL = import.meta.env.VITE_API_URL ?? "/api/v1";
 let csrfToken: string | null = null;
 
@@ -61,6 +70,9 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     credentials: "include",
   });
   const payload = await readPayload(response);
+  if (response.status === 401 && !path.startsWith("/auth/")) {
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+  }
   if (!response.ok || !payload.success) {
     const failure = payload as ApiFailure;
     throw new ApiError(response.status, failure.message || "Request failed.", failure.errors);

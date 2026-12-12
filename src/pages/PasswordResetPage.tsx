@@ -1,30 +1,9 @@
-import { FormEvent, useState, type ReactNode } from "react";
+import { FormEvent, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
-import { Logo } from "../components/Logo";
+import { AuthLayout } from "../components/AuthLayout";
 import { Button, Field, PasswordField } from "../components/ui";
 import { ApiError, apiRequest } from "../services/api/client";
 import { useSession } from "../services/auth/session";
-
-function AuthCard({ title, description, children }: { title: string; description: string; children: ReactNode }) {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-cloud px-4 py-10">
-      <section className="grid w-full max-w-[420px] gap-5 rounded-panel border border-line bg-surface px-6 py-8 sm:px-8 sm:py-10">
-        <div className="flex items-center gap-3">
-          <Logo size={36} />
-          <div>
-            <p className="text-[15px] font-semibold tracking-[-0.02em]">Solektra OS</p>
-            <p className="text-[12px] text-neutral">Solektra Rwanda</p>
-          </div>
-        </div>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.03em] sm:text-[28px]">{title}</h1>
-          <p className="mt-1 text-[14px] text-neutral">{description}</p>
-        </div>
-        {children}
-      </section>
-    </main>
-  );
-}
 
 function messageFrom(caught: unknown) {
   if (!(caught instanceof ApiError)) return "Request failed.";
@@ -60,28 +39,28 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <AuthCard title="Reset password" description="We will send reset instructions if this email belongs to an active account.">
+    <AuthLayout title="Reset password" description="We will send reset instructions if this email belongs to an active account.">
       {notice ? (
         <div className="grid gap-4">
           <p className="text-[14px]">{notice}</p>
           <p className="text-[13px] text-neutral">Use the reset token from that message to choose a new password. The token expires in 30 minutes.</p>
-          <Link to="/reset-password" className="text-[13px] font-medium text-primary">
+          <Link to="/reset-password" className="text-[13px] font-medium text-primary hover:underline">
             Enter reset token
           </Link>
         </div>
       ) : (
         <form onSubmit={onSubmit} className="grid gap-4">
           <Field label="Email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
-          {error ? <p role="alert" className="text-[13px] text-danger-ink">{error}</p> : null}
-          <Button type="submit" disabled={submitting || loading}>
-            {submitting ? "Sending" : "Send reset instructions"}
+          {error ? <p role="alert" className="border border-danger bg-danger-soft px-3 py-2 text-[13px] text-danger-ink">{error}</p> : null}
+          <Button type="submit" loading={submitting} disabled={loading}>
+            Send reset instructions
           </Button>
         </form>
       )}
-      <Link to="/login" className="text-[13px] font-medium text-primary">
+      <Link to="/login" className="text-[13px] font-medium text-primary hover:underline">
         Back to sign in
       </Link>
-    </AuthCard>
+    </AuthLayout>
   );
 }
 
@@ -119,7 +98,7 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <AuthCard title="Choose a new password" description="Use the reset token and a password of at least 10 characters, with a letter and a number.">
+    <AuthLayout title="Choose a new password" description="Use the reset token and a password of at least 10 characters, with a letter and a number.">
       {notice ? (
         <p className="text-[14px]">{notice}</p>
       ) : (
@@ -127,15 +106,15 @@ export function ResetPasswordPage() {
           <Field label="Reset token" autoComplete="one-time-code" value={token} onChange={(event) => setToken(event.target.value)} required />
           <PasswordField label="New password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
           <PasswordField label="Confirm password" autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} required />
-          {error ? <p role="alert" className="text-[13px] text-danger-ink">{error}</p> : null}
-          <Button type="submit" disabled={submitting || loading}>
-            {submitting ? "Saving" : "Update password"}
+          {error ? <p role="alert" className="border border-danger bg-danger-soft px-3 py-2 text-[13px] text-danger-ink">{error}</p> : null}
+          <Button type="submit" loading={submitting} disabled={loading}>
+            Update password
           </Button>
         </form>
       )}
-      <Link to="/login" className="text-[13px] font-medium text-primary">
+      <Link to="/login" className="text-[13px] font-medium text-primary hover:underline">
         Back to sign in
       </Link>
-    </AuthCard>
+    </AuthLayout>
   );
 }

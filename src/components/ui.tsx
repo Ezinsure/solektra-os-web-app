@@ -37,12 +37,15 @@ export function Button({
   );
 }
 
-function FieldShell({ label, error, hint, id, children }: { label: string; error?: string; hint?: string; id: string; children: ReactNode }) {
+function FieldShell({ label, error, hint, id, children, labelAction }: { label: string; error?: string; hint?: string; id: string; children: ReactNode; labelAction?: ReactNode }) {
   return (
     <div className="grid gap-1.5 text-[13px]">
-      <label htmlFor={id} className="font-medium text-ink">
-        {label}
-      </label>
+      <div className="flex items-baseline justify-between gap-3">
+        <label htmlFor={id} className="font-medium text-ink">
+          {label}
+        </label>
+        {labelAction}
+      </div>
       {children}
       {hint && !error ? (
         <span id={`${id}-hint`} className="text-neutral">
@@ -84,12 +87,12 @@ export function TextareaField({ label, error, hint, ...props }: TextareaHTMLAttr
   );
 }
 
-export function PasswordField({ label, error, hint, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string; hint?: string }) {
+export function PasswordField({ label, error, hint, labelAction, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string; hint?: string; labelAction?: ReactNode }) {
   const [visible, setVisible] = useState(false);
   const generated = useId();
   const id = props.id ?? generated;
   return (
-    <FieldShell label={label} error={error} hint={hint} id={id}>
+    <FieldShell label={label} error={error} hint={hint} id={id} labelAction={labelAction}>
       <span className="relative">
         <input
           {...props}

@@ -1,4 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="8" fill="#365CF5"/>
-  <text x="16" y="22" text-anchor="middle" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700">S</text>
+  <style>
+    .body { fill: #365cf5; }
+    .bolt { fill: #ffffff; }
+    @media (prefers-color-scheme: dark) {
+      .body { fill: #7b93ff; }
+      .bolt { fill: #0b1020; }
+    }
+  </style>
+  <path class="body" d="M0 0H23L32 9V32H0Z"/>
+  <path class="bolt" d="M19 4 8 17.5H14.5L13 28 24 14.5H17.5Z"/>
 </svg>

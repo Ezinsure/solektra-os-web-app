@@ -8,7 +8,6 @@ interface PersonalReport {
   overdue: { id: string; reference: string; title: string; dueDate: string }[];
   upcoming: { id: string; reference: string; title: string; dueDate: string }[];
   blocked: { id: string; reference: string; title: string }[];
-  pendingReviews: { id: string; title: string; status: string }[];
   recentActivity: { id: string; message: string; actor: string; createdAt: string }[];
 }
 
@@ -30,7 +29,7 @@ export function HomePage() {
     { label: "Assigned", value: data?.assigned.length },
     { label: "Overdue", value: data?.overdue.length },
     { label: "Blocked", value: data?.blocked.length },
-    { label: "Pending reviews", value: data?.pendingReviews.length },
+    { label: "Due this week", value: data?.upcoming.length },
   ];
 
   return (

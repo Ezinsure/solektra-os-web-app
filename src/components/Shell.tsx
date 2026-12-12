@@ -16,7 +16,7 @@ const destinations = [
   { to: "/", label: "Overview", icon: House, permission: null, end: true },
   { to: "/people", label: "People", icon: Users, permission: "users.view", end: false },
   { to: "/engineering", label: "Engineering", icon: FolderKanban, permission: "projects.view", end: false },
-  { to: "/collaboration", label: "Collaboration", icon: MessagesSquare, permission: "meetings.view", end: false },
+  { to: "/meetings", label: "Meetings", icon: MessagesSquare, permission: "meetings.view", end: false },
   { to: "/company", label: "Company", icon: Building2, permission: "departments.view", end: false },
   { to: "/reports", label: "Reports", icon: BarChart3, permission: "reports.view", end: false },
   { to: "/workspace", label: "Workspace", icon: Search, permission: null, end: false },
@@ -55,7 +55,7 @@ export function usePageTrail(trail: Crumb[] | null) {
 const sections: Record<string, string> = {
   people: "People",
   engineering: "Engineering",
-  collaboration: "Collaboration",
+  meetings: "Meetings",
   company: "Company",
   reports: "Reports",
   workspace: "Workspace",
@@ -182,7 +182,7 @@ export function Shell() {
   const notifications = useQuery({
     queryKey: ["notifications"],
     enabled: can(profile, "notifications.view"),
-    queryFn: () => apiRequest<{ id: string; title: string; body: string; readAt: string | null }[]>("/collaboration/notifications"),
+    queryFn: () => apiRequest<{ id: string; title: string; body: string; readAt: string | null }[]>("/notifications"),
   });
   useEffect(() => {
     function onKey(event: KeyboardEvent) {

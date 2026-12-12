@@ -33,3 +33,17 @@ export function timeAgo(value: string | Date, now: Date = new Date()): string {
   if (days < 8) return `${days} ${days === 1 ? "day" : "days"} ago`;
   return formatDate(new Date(value));
 }
+
+const KIGALI_OFFSET_MS = 2 * 60 * 60 * 1000;
+
+/** The value for a datetime-local field, showing a moment as Kigali clock time. */
+export function toKigaliInput(value: string | Date): string {
+  return new Date(new Date(value).getTime() + KIGALI_OFFSET_MS).toISOString().slice(0, 16);
+}
+
+/** The moment a datetime-local field means when it is read as Kigali clock time. Null when empty or invalid. */
+export function fromKigaliInput(value: string): string | null {
+  if (!value) return null;
+  const date = new Date(`${value}:00+02:00`);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}

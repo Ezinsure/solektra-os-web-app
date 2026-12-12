@@ -62,11 +62,11 @@ export function WorkspacePage() {
   const preferences = useQuery({
     queryKey: ["notification-preferences"],
     enabled: can(profile, "notifications.view"),
-    queryFn: () => apiRequest<{ inApp: boolean; email: boolean }>("/collaboration/notification-preferences"),
+    queryFn: () => apiRequest<{ inApp: boolean; email: boolean }>("/notifications/preferences"),
   });
   const savePreferences = useMutation({
     mutationFn: (body: { inApp: boolean; email: boolean }) =>
-      apiRequest("/collaboration/notification-preferences", { method: "PATCH", body: JSON.stringify(body) }),
+      apiRequest("/notifications/preferences", { method: "PATCH", body: JSON.stringify(body) }),
     onSuccess: async () => queryClient.invalidateQueries({ queryKey: ["notification-preferences"] }),
   });
   const upload = useMutation({
@@ -98,7 +98,7 @@ export function WorkspacePage() {
             setQuery(String(new FormData(event.currentTarget).get("q") ?? ""));
           }}
         >
-          <Field label="Find work, meetings, or contributions" name="q" required />
+          <Field label="Find projects, work, or meetings" name="q" required />
           <Button type="submit" variant="secondary">
             Search
           </Button>

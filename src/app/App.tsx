@@ -13,7 +13,8 @@ import { queryClient } from "../services/queryClient";
 // Every signed-in screen loads on demand, so the sign-in page stays small.
 const Shell = lazy(() => import("../components/Shell").then((module) => ({ default: module.Shell })));
 const AuditPage = lazy(() => import("../pages/AuditPage").then((module) => ({ default: module.AuditPage })));
-const CollaborationPage = lazy(() => import("../pages/CollaborationPage").then((module) => ({ default: module.CollaborationPage })));
+const MeetingsPage = lazy(() => import("../pages/MeetingsPage").then((module) => ({ default: module.MeetingsPage })));
+const MeetingPage = lazy(() => import("../pages/MeetingPage").then((module) => ({ default: module.MeetingPage })));
 const CompanyPage = lazy(() => import("../pages/CompanyPage").then((module) => ({ default: module.CompanyPage })));
 const EngineeringPage = lazy(() => import("../pages/EngineeringPage").then((module) => ({ default: module.EngineeringPage })));
 const HomePage = lazy(() => import("../pages/HomePage").then((module) => ({ default: module.HomePage })));
@@ -103,10 +104,18 @@ export function App() {
                       }
                     />
                     <Route
-                      path="collaboration"
+                      path="meetings"
                       element={
                         <Guarded permission="meetings.view">
-                          <CollaborationPage />
+                          <MeetingsPage />
+                        </Guarded>
+                      }
+                    />
+                    <Route
+                      path="meetings/:meetingId"
+                      element={
+                        <Guarded permission="meetings.view">
+                          <MeetingPage />
                         </Guarded>
                       }
                     />

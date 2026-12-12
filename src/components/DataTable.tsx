@@ -14,6 +14,8 @@ export interface Column<T> {
 export interface TableFilter<T> {
   label: string;
   options: string[];
+  /** Text to show for an option whose value is not readable, such as an identifier. */
+  labels?: Record<string, string>;
   /** Used for filtering in local mode. */
   value?: (row: T) => string;
 }
@@ -188,7 +190,7 @@ export function DataTable<T>({
             <option value="">{filter.label}</option>
             {filter.options.map((option) => (
               <option key={option} value={option}>
-                {option}
+                {filter.labels?.[option] ?? option}
               </option>
             ))}
           </select>

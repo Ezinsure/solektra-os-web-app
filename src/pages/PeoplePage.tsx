@@ -1,82 +1,66 @@
-import { FormEvent, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { toast } from "../components/toast";
-import { Badge, Button, DataTable, Field, Modal, PageHeader, PasswordField, SelectField, statusTone } from "../components/ui";
-import { apiRequest, ApiError } from "../services/api/client";
+import { Badge, Button, DataTable, PageHeader, statusTone } from "../components/ui";
+import { errorMessage, PersonDialog, type PersonRow } from "../features/admin/PersonDialog";
+import { apiRequest } from "../services/api/client";
 import { can, useSession } from "../services/auth/session";
 
-interface UserRow {
-  id: string;
-  email: string;
-  firstName: string;
-  lastName: string;
-  status: string;
-  departmentMemberships: { department: { name: string } }[];
-  roleAssignments: { role: { name: string } }[];
-}
-
-interface Department {
-  id: string;
-  name: string;
-  code: string;
-}
-
-interface Role {
-  key: string;
-  name: string;
-}
+type Pending = { kind: "deactivate" | "delete"; person: PersonRow } | null;
 
 export function PeoplePage() {
   const { profile } = useSession();
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
+  /** `undefined` closed, `null` adding someone new, a row means editing that person. */
+  const [editing, setEditing] = useState<PersonRow | null | undefined>(undefined);
+  const [pending, setPending] = useState<Pending>(null);
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const users = useQuery({
     queryKey: ["users", search],
-    queryFn: () => apiRequest<UserRow[]>(`/users?search=${encodeURIComponent(search)}&limit=100`),
+    queryFn: () => apiRequest<PersonRow[]>(`/users?search=${encodeURIComponent(search)}&limit=100`),
   });
-  const departments = useQuery({
-    queryKey: ["departments"],
-    queryFn: () => apiRequest<Department[]>("/departments"),
-    enabled: can(profile, "users.create"),
-  });
-  const roles = useQuery({
-    queryKey: ["roles"],
-    queryFn: () => apiRequest<Role[]>("/roles"),
-    enabled: can(profile, "roles.view"),
-  });
-  const createUser = useMutation({
-    mutationFn: (body: Record<string, unknown>) => apiRequest("/users", { method: "POST", body: JSON.stringify(body) }),
+  const canEdit = can(profile, "users.update");
+  const canToggle = can(profile, "users.deactivate");
+  const canDelete = can(profile, "users.delete");
+  const isPlatformAdmin = profile?.roles.some((role) => role.key === "platform_admin") ?? false;
+
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["users"] });
+  const save = useMutation({
+    mutationFn: (body: Record<string, unknown>) =>
+      editing ? apiRequest(`/users/${editing.id}`, { method: "PATCH", body: JSON.stringify(body) }) : apiRequest("/users", { method: "POST", body: JSON.stringify(body) }),
     onSuccess: (result) => {
       setError("");
-      setOpen(false);
-      toast(result.message);
-      void queryClient.invalidateQueries({ queryKey: ["users"] });
+      setEditing(undefined);
+      toast(editing ? "Changes saved." : result.message);
+      refresh();
+      void queryClient.invalidateQueries({ queryKey: ["teams"] });
     },
     onError: (caught) => {
-      const message = caught instanceof ApiError ? caught.message : "Could not create the user.";
+      const message = errorMessage(caught, "Could not save the person.");
       setError(message);
       toast(message, "error");
     },
   });
-
-  function onCreate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const departmentId = String(form.get("departmentId"));
-    createUser.mutate({
-      email: String(form.get("email")),
-      firstName: String(form.get("firstName")),
-      lastName: String(form.get("lastName")),
-      password: String(form.get("password")),
-      departmentIds: [departmentId],
-      teamIds: [],
-      roles: [{ roleKey: String(form.get("roleKey")), departmentId: String(form.get("roleKey")) === "platform_admin" ? null : departmentId }],
-    });
-  }
+  const act = useMutation({
+    mutationFn: async (action: { kind: "deactivate" | "reactivate" | "delete"; person: PersonRow }) => {
+      const path = `/users/${action.person.id}`;
+      return action.kind === "delete" ? apiRequest(path, { method: "DELETE" }) : apiRequest(`${path}/${action.kind}`, { method: "POST" });
+    },
+    onSuccess: (result) => {
+      setPending(null);
+      toast(result.message);
+      refresh();
+    },
+    onError: (caught) => {
+      setPending(null);
+      toast(errorMessage(caught, "That did not work."), "error");
+    },
+  });
 
   const rows = users.data?.data ?? [];
+  const showActions = canEdit || canToggle || canDelete;
 
   return (
     <div className="grid gap-6">
@@ -84,8 +68,14 @@ export function PeoplePage() {
         title="People"
         description="Accounts, departments, and access."
         action={
-          can(profile, "users.create") && can(profile, "roles.view") ? (
-            <Button type="button" onClick={() => setOpen(true)}>
+          can(profile, "users.create") ? (
+            <Button
+              type="button"
+              onClick={() => {
+                setError("");
+                setEditing(null);
+              }}
+            >
               Add person
             </Button>
           ) : null
@@ -127,7 +117,7 @@ export function PeoplePage() {
             header: "Role",
             sortable: true,
             sortValue: (user) => user.roleAssignments.map((item) => item.role.name).join(", "),
-            render: (user) => user.roleAssignments.map((item) => item.role.name).join(", ") || "—",
+            render: (user) => [...new Set(user.roleAssignments.map((item) => item.role.name))].join(", ") || "—",
           },
           {
             key: "status",
@@ -136,41 +126,76 @@ export function PeoplePage() {
             sortValue: (user) => user.status,
             render: (user) => <Badge tone={statusTone(user.status)}>{user.status}</Badge>,
           },
+          ...(showActions
+            ? [
+                {
+                  key: "actions",
+                  header: "Actions",
+                  render: (user: PersonRow) => {
+                    const own = user.id === profile?.id;
+                    const name = `${user.firstName} ${user.lastName}`;
+                    return (
+                      <span className="flex flex-wrap gap-1">
+                        {canEdit ? (
+                          <Button type="button" variant="ghost" aria-label={`Edit ${name}`} onClick={() => { setError(""); setEditing(user); }}>
+                            Edit
+                          </Button>
+                        ) : null}
+                        {canToggle && !own ? (
+                          user.status === "ACTIVE" ? (
+                            <Button type="button" variant="ghost" aria-label={`Deactivate ${name}`} onClick={() => setPending({ kind: "deactivate", person: user })}>
+                              Deactivate
+                            </Button>
+                          ) : (
+                            <Button type="button" variant="ghost" aria-label={`Reactivate ${name}`} onClick={() => act.mutate({ kind: "reactivate", person: user })}>
+                              Reactivate
+                            </Button>
+                          )
+                        ) : null}
+                        {canDelete && !own ? (
+                          <Button type="button" variant="ghost" aria-label={`Delete ${name}`} onClick={() => setPending({ kind: "delete", person: user })}>
+                            Delete
+                          </Button>
+                        ) : null}
+                      </span>
+                    );
+                  },
+                },
+              ]
+            : []),
         ]}
       />
-      <Modal open={open} title="Add a person" onClose={() => setOpen(false)}>
-        <form onSubmit={onCreate} className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="First name" name="firstName" required />
-            <Field label="Last name" name="lastName" required />
-          </div>
-          <Field label="Email" name="email" type="email" required />
-          <PasswordField label="Temporary password" name="password" required minLength={10} autoComplete="new-password" />
-          <SelectField label="Department" name="departmentId" required>
-            {departments.data?.data.map((department) => (
-              <option key={department.id} value={department.id}>
-                {department.name}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField label="Role" name="roleKey" required>
-            {roles.data?.data.map((role) => (
-              <option key={role.key} value={role.key}>
-                {role.name}
-              </option>
-            ))}
-          </SelectField>
-          {error ? <p role="alert" className="text-[13px] text-danger-ink">{error}</p> : null}
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={createUser.isPending}>
-              {createUser.isPending ? "Creating account" : "Create account"}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      {editing !== undefined ? (
+        <PersonDialog
+          open
+          person={editing}
+          canAssignPlatformAdmin={isPlatformAdmin}
+          onClose={() => setEditing(undefined)}
+          onSave={(body) => save.mutate(body)}
+          saving={save.isPending}
+          error={error}
+        />
+      ) : null}
+      <ConfirmDialog
+        open={pending?.kind === "deactivate"}
+        title={`Deactivate ${pending?.person.firstName ?? ""} ${pending?.person.lastName ?? ""}?`}
+        description="They are signed out and cannot sign in until you reactivate the account. Their work, comments, and history stay."
+        confirmLabel="Deactivate"
+        busy={act.isPending}
+        busyLabel="Deactivating"
+        onCancel={() => setPending(null)}
+        onConfirm={() => pending && act.mutate({ kind: "deactivate", person: pending.person })}
+      />
+      <ConfirmDialog
+        open={pending?.kind === "delete"}
+        title={`Delete ${pending?.person.firstName ?? ""} ${pending?.person.lastName ?? ""}?`}
+        description="This permanently removes the account. It only works for someone with no work, comments, meetings, or other history. Otherwise deactivate the account."
+        confirmLabel="Delete permanently"
+        busy={act.isPending}
+        busyLabel="Deleting"
+        onCancel={() => setPending(null)}
+        onConfirm={() => pending && act.mutate({ kind: "delete", person: pending.person })}
+      />
     </div>
   );
 }

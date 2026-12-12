@@ -48,6 +48,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       const result = await apiRequest<SessionProfile>("/auth/me");
+      // Set at once so an expiry that arrives right after sign-in is not missed.
+      signedIn.current = true;
       setProfile(result.data);
     } catch {
       setProfile(null);

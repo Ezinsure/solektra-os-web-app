@@ -127,7 +127,7 @@ describe("Project page", () => {
     render(<App />);
     await user.selectOptions(await screen.findByLabelText("Status for ENG-1"), "BLOCKED");
     expect(calls.some((call) => call.method === "PATCH")).toBe(false);
-    const dialog = await screen.findByRole("dialog", { name: "Block this work" });
+    const dialog = await screen.findByRole("dialog", { name: "Block ENG-1" });
     await user.type(within(dialog).getByLabelText("Reason"), "Waiting for the supplier API");
     await user.click(within(dialog).getByRole("button", { name: "Mark as blocked" }));
     await waitFor(() => expect(calls.some((call) => call.method === "PATCH")).toBe(true));
@@ -138,7 +138,7 @@ describe("Project page", () => {
     });
   });
 
-  it("tells the user when someone else changed the ticket and reloads it", async () => {
+  it("shows both versions when someone else changed the ticket and reloads it", async () => {
     const user = userEvent.setup();
     const conflict = new Response(
       JSON.stringify({ success: false, message: "This work item was changed by someone else.", code: "VERSION_CONFLICT", data: { ...item, version: 4 } }),
@@ -147,7 +147,7 @@ describe("Project page", () => {
     const calls = mockApi(() => conflict);
     render(<App />);
     await user.selectOptions(await screen.findByLabelText("Status for ENG-1"), "IN_REVIEW");
-    expect(await screen.findByText(/Someone else changed this work item/)).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "This work item was changed" })).toBeInTheDocument();
     await waitFor(() => expect(calls.filter((call) => call.url.includes("/engineering/work?")).length).toBeGreaterThan(1));
   });
 });

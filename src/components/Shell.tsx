@@ -23,14 +23,33 @@ const destinations = [
   { to: "/audit", label: "Audit", icon: ClipboardList, permission: "audit.view", end: false },
 ] as const;
 
-const PageDetailContext = createContext<(label: string | null) => void>(() => undefined);
+export interface Crumb {
+  label: string;
+  /** Omit for the current page. */
+  to?: string;
+}
 
+type PageDetail = string | Crumb[] | null;
+
+const PageDetailContext = createContext<(detail: PageDetail) => void>(() => undefined);
+
+/** Names the current page in the breadcrumb. */
 export function usePageDetail(label: string | null) {
   const setDetail = useContext(PageDetailContext);
   useEffect(() => {
     setDetail(label);
     return () => setDetail(null);
   }, [label, setDetail]);
+}
+
+/** Replaces the part of the breadcrumb after the section with a full trail, for pages nested more than one level. */
+export function usePageTrail(trail: Crumb[] | null) {
+  const setDetail = useContext(PageDetailContext);
+  const key = trail ? JSON.stringify(trail) : null;
+  useEffect(() => {
+    setDetail(key ? (JSON.parse(key) as Crumb[]) : null);
+    return () => setDetail(null);
+  }, [key, setDetail]);
 }
 
 const sections: Record<string, string> = {
@@ -44,13 +63,17 @@ const sections: Record<string, string> = {
   profile: "Profile",
 };
 
-function Breadcrumb({ detail }: { detail: string | null }) {
+function Breadcrumb({ detail }: { detail: PageDetail }) {
   const { pathname } = useLocation();
   const [section, nested] = pathname.split("/").filter(Boolean);
   const trail = [{ label: "Overview", to: "/" }];
   if (section && sections[section]) {
     trail.push({ label: sections[section], to: `/${section}` });
-    if (nested) trail.push({ label: detail || "Project", to: pathname });
+    if (Array.isArray(detail)) {
+      for (const crumb of detail) trail.push({ label: crumb.label, to: crumb.to ?? pathname });
+    } else if (nested) {
+      trail.push({ label: detail || "Project", to: pathname });
+    }
   }
   return (
     <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-1.5 text-[13px] text-neutral">
@@ -155,7 +178,7 @@ export function Shell() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [navOpen, setNavOpen] = useState(false);
-  const [detail, setDetail] = useState<string | null>(null);
+  const [detail, setDetail] = useState<PageDetail>(null);
   const notifications = useQuery({
     queryKey: ["notifications"],
     enabled: can(profile, "notifications.view"),

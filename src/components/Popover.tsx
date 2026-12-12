@@ -6,6 +6,8 @@ interface PopoverProps {
   renderTrigger: (props: { onClick: () => void; "aria-expanded": boolean; "aria-controls": string; "aria-haspopup": "dialog"; ref: (element: HTMLButtonElement | null) => void }, open: boolean) => ReactNode;
   children: (close: () => void) => ReactNode;
   panelClassName?: string;
+  /** Which edge of the trigger the panel lines up with. */
+  align?: "left" | "right";
   onOpenChange?: (open: boolean) => void;
 }
 
@@ -13,7 +15,7 @@ interface PopoverProps {
  * A disclosure panel opened from a button. Closes on Escape and on outside click,
  * and returns focus to the button when closed with the keyboard.
  */
-export function Popover({ label, renderTrigger, children, panelClassName = "", onOpenChange }: PopoverProps) {
+export function Popover({ label, renderTrigger, children, panelClassName = "", align = "right", onOpenChange }: PopoverProps) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -61,7 +63,7 @@ export function Popover({ label, renderTrigger, children, panelClassName = "", o
         open,
       )}
       {open ? (
-        <div id={id} role="dialog" aria-label={label} className={`absolute right-0 z-20 mt-2 border border-line bg-surface p-2 shadow-pop ${panelClassName}`}>
+        <div id={id} data-popover role="dialog" aria-label={label} className={`absolute ${align === "left" ? "left-0" : "right-0"} z-20 mt-2 border border-line bg-surface p-2 shadow-pop ${panelClassName}`}>
           {children(() => update(false))}
         </div>
       ) : null}

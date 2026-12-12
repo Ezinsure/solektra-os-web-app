@@ -49,6 +49,8 @@ export function useDialog(open: boolean, containerRef: RefObject<HTMLElement | n
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        // An open popover inside the dialog closes first.
+        if (container?.querySelector("[data-popover]")) return;
         event.stopPropagation();
         closeRef.current();
         return;

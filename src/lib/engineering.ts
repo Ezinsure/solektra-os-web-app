@@ -52,6 +52,56 @@ export interface WorkItem {
   commentCount: number;
 }
 
+export interface WorkLink {
+  id: string;
+  reference: string;
+  title: string;
+  status: string;
+}
+
+export interface WorkDetail extends WorkItem {
+  dependsOn: WorkLink[];
+  blocks: WorkLink[];
+  /** Seconds spent in each stage, in the order the stages were first entered. */
+  stageTimes: Array<{ status: string; seconds: number }>;
+  project: { id: string; key: string; name: string; departmentId: string };
+}
+
+export interface HistoryEntry {
+  id: string;
+  type: "CREATED" | "STATUS" | "ASSIGNEE" | "PRIORITY" | "DUE_DATE" | "COMPLEXITY" | "TITLE";
+  fromValue: string | null;
+  toValue: string | null;
+  fromUser: Person | null;
+  toUser: Person | null;
+  actor: Person;
+  reason: string | null;
+  createdAt: string;
+  summary: string;
+}
+
+export interface CommentEntry {
+  id: string;
+  body: string;
+  author: Person;
+  createdAt: string;
+}
+
+/** The fields of a ticket that can be changed from the interface. */
+export interface WorkPatch {
+  title?: string;
+  description?: string | null;
+  status?: string;
+  priority?: string;
+  assigneeId?: string | null;
+  dueDate?: string | null;
+  complexity?: number;
+  /** Required when moving to Blocked. */
+  reason?: string;
+}
+
+export const COMPLEXITY_POINTS = [1, 2, 3, 5, 8, 13];
+
 export const TASK_STATUSES = ["BACKLOG", "TODO", "IN_PROGRESS", "IN_REVIEW", "DONE", "BLOCKED"];
 export const BUG_STATUSES = ["REPORTED", "CONFIRMED", "IN_PROGRESS", "IN_REVIEW", "RESOLVED", "CLOSED", "BLOCKED"];
 export const PRIORITIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
@@ -69,4 +119,16 @@ export function labelize(value: string): string {
 
 export function fullName(person: { firstName: string; lastName: string }): string {
   return `${person.firstName} ${person.lastName}`;
+}
+
+/** Formats a number of seconds as "2d 4h", "3h 20m", or "under a minute". */
+export function formatDuration(seconds: number): string {
+  if (seconds < 60) return "under a minute";
+  const minutes = Math.floor(seconds / 60);
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const rest = minutes % 60;
+  if (days > 0) return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+  if (hours > 0) return rest > 0 ? `${hours}h ${rest}m` : `${hours}h`;
+  return `${rest}m`;
 }

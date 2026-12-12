@@ -20,6 +20,7 @@ const HomePage = lazy(() => import("../pages/HomePage").then((module) => ({ defa
 const PeoplePage = lazy(() => import("../pages/PeoplePage").then((module) => ({ default: module.PeoplePage })));
 const ProfilePage = lazy(() => import("../pages/ProfilePage").then((module) => ({ default: module.ProfilePage })));
 const ProjectPage = lazy(() => import("../pages/ProjectPage").then((module) => ({ default: module.ProjectPage })));
+const TicketPage = lazy(() => import("../pages/TicketPage").then((module) => ({ default: module.TicketPage })));
 const ReportsPage = lazy(() => import("../pages/ReportsPage").then((module) => ({ default: module.ReportsPage })));
 const WorkspacePage = lazy(() => import("../pages/WorkspacePage").then((module) => ({ default: module.WorkspacePage })));
 
@@ -90,6 +91,14 @@ export function App() {
                       element={
                         <Guarded permission="projects.view">
                           <ProjectPage />
+                        </Guarded>
+                      }
+                    />
+                    <Route
+                      path="engineering/:projectId/work/:workId"
+                      element={
+                        <Guarded permission="tasks.view">
+                          <TicketPage />
                         </Guarded>
                       }
                     />

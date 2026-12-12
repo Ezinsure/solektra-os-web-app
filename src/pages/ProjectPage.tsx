@@ -1,46 +1,44 @@
 import { FormEvent, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
+import { ExternalLink } from "lucide-react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Progress } from "../components/Progress";
+import { SidePanel } from "../components/SidePanel";
 import { usePageDetail } from "../components/Shell";
 import { toast } from "../components/toast";
 import { Badge, Button, DataTable, Empty, Field, Modal, PageHeader, SelectField, statusTone, TextareaField } from "../components/ui";
-import {
-  labelize,
-  PRIORITIES,
-  statusesFor,
-  type Person,
-  type ProjectDetail,
-  type WorkItem,
-} from "../lib/engineering";
+import { AssigneePicker } from "../features/engineering/AssigneePicker";
+import { BlockDialog } from "../features/engineering/BlockDialog";
+import { canEditItem } from "../features/engineering/permissions";
+import { EditProjectDialog, MembersDialog } from "../features/engineering/ProjectDialogs";
+import { assignableQuery, projectQuery } from "../features/engineering/queries";
+import { TicketDetail } from "../features/engineering/TicketDetail";
+import { useWorkUpdate } from "../features/engineering/useWorkUpdate";
+import { fullName, labelize, PRIORITIES, statusesFor, type WorkItem } from "../lib/engineering";
+import { formatDate } from "../lib/format";
 import { useServerTable } from "../lib/useServerTable";
 import { apiRequest, ApiError, fieldError } from "../services/api/client";
 import { can, useSession } from "../services/auth/session";
 
 const FILTERS = { Kind: "kind", Priority: "priority", Status: "status" };
 const SORTS = { reference: "number" };
-
-interface Change {
-  item: WorkItem;
-  status?: string;
-  assigneeId?: string | null;
-  reason?: string;
-}
+const selectClass = "rounded-control border border-line bg-surface px-2 py-1 text-[13px]";
 
 export function ProjectPage() {
   const { projectId = "" } = useParams();
   const { profile } = useSession();
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [workOpen, setWorkOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
   const [error, setError] = useState("");
   const [blocking, setBlocking] = useState<WorkItem | null>(null);
   const table = useServerTable({ filterParams: FILTERS, sortParams: SORTS });
+  const openTicket = searchParams.get("ticket");
+  const { update, conflictDialog } = useWorkUpdate(projectId);
 
-  const project = useQuery({
-    queryKey: ["project", projectId],
-    queryFn: () => apiRequest<ProjectDetail>(`/engineering/projects/${projectId}`),
-    retry: false,
-  });
+  const project = useQuery(projectQuery(projectId));
   usePageDetail(project.data?.data.name ?? null);
   const work = useQuery({
     queryKey: ["work", projectId, table.query],
@@ -48,18 +46,17 @@ export function ProjectPage() {
     queryFn: () => apiRequest<WorkItem[]>(`/engineering/work?projectId=${projectId}&${table.query}`),
     placeholderData: keepPreviousData,
   });
-  const people = useQuery({
-    queryKey: ["project", projectId, "assignable"],
-    enabled: project.isSuccess && can(profile, "tasks.assign"),
-    queryFn: () => apiRequest<Person[]>(`/engineering/projects/${projectId}/assignable`),
-    staleTime: 60_000,
-  });
+  const canAssign = can(profile, "tasks.assign");
+  const people = useQuery(assignableQuery(projectId, project.isSuccess && canAssign));
   const assignees = people.data?.data ?? [];
 
-  function refresh() {
-    void queryClient.invalidateQueries({ queryKey: ["work", projectId] });
-    void queryClient.invalidateQueries({ queryKey: ["project", projectId] });
-    void queryClient.invalidateQueries({ queryKey: ["projects"] });
+  function showTicket(id: string | null) {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (id) next.set("ticket", id);
+      else next.delete("ticket");
+      return next;
+    });
   }
 
   const createWork = useMutation({
@@ -68,34 +65,11 @@ export function ProjectPage() {
       setError("");
       setWorkOpen(false);
       toast(result.message);
-      refresh();
+      void queryClient.invalidateQueries({ queryKey: ["work", projectId] });
+      void queryClient.invalidateQueries({ queryKey: ["project", projectId], exact: true });
+      void queryClient.invalidateQueries({ queryKey: ["projects"] });
     },
     onError: (caught) => setError(caught instanceof ApiError ? caught.message : "Could not create the work item."),
-  });
-
-  const updateWork = useMutation({
-    mutationFn: (change: Change) => {
-      const body: Record<string, unknown> = { version: change.item.version };
-      if (change.status) body.status = change.status;
-      if (change.reason) body.reason = change.reason;
-      if (change.assigneeId !== undefined) body.assigneeId = change.assigneeId;
-      return apiRequest(`/engineering/work/${change.item.id}`, { method: "PATCH", body: JSON.stringify(body) });
-    },
-    onSuccess: (result) => {
-      setBlocking(null);
-      toast(result.message);
-      refresh();
-    },
-    onError: (caught) => {
-      setBlocking(null);
-      if (caught instanceof ApiError && caught.code === "VERSION_CONFLICT") {
-        toast("Someone else changed this work item. The latest version is shown.", "warning");
-        refresh();
-        return;
-      }
-      toast(caught instanceof ApiError ? caught.message : "Could not update the work item.", "error");
-      refresh();
-    },
   });
 
   function onWork(event: FormEvent<HTMLFormElement>) {
@@ -112,16 +86,9 @@ export function ProjectPage() {
     });
   }
 
-  function onBlock(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!blocking) return;
-    const reason = String(new FormData(event.currentTarget).get("reason") ?? "");
-    updateWork.mutate({ item: blocking, status: "BLOCKED", reason });
-  }
-
   function changeStatus(item: WorkItem, status: string) {
     if (status === "BLOCKED") setBlocking(item);
-    else updateWork.mutate({ item, status });
+    else update({ item, patch: { status } });
   }
 
   if (project.isError) {
@@ -141,17 +108,26 @@ export function ProjectPage() {
 
   const detail = project.data?.data;
   const filtered = table.search !== "" || Object.keys(table.filters).length > 0;
-  const canAssign = can(profile, "tasks.assign");
-  const canUpdate = can(profile, "tasks.update") || can(profile, "bugs.update") || canAssign;
+  const openItem = work.data?.data.find((item) => item.id === openTicket);
 
   return (
     <div className="grid gap-6">
       <PageHeader
         title={detail?.name ?? "Project"}
-        description={detail ? `${detail.key} · ${detail.department.name} · ${detail.owner.firstName} ${detail.owner.lastName}` : "Loading project"}
+        description={detail ? `${detail.key} · ${detail.department.name} · ${fullName(detail.owner)}` : "Loading project"}
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {detail ? <Badge tone={statusTone(detail.status)}>{labelize(detail.status)}</Badge> : null}
+            {detail?.canManageMembers ? (
+              <Button type="button" variant="secondary" onClick={() => setMembersOpen(true)}>
+                Members
+              </Button>
+            ) : null}
+            {detail?.canUpdate ? (
+              <Button type="button" variant="secondary" onClick={() => setEditOpen(true)}>
+                Edit project
+              </Button>
+            ) : null}
             {can(profile, "tasks.create") || can(profile, "bugs.create") ? (
               <Button type="button" onClick={() => setWorkOpen(true)}>
                 Add work
@@ -161,30 +137,39 @@ export function ProjectPage() {
         }
       />
       {detail ? (
-        <dl className="flex flex-wrap items-center gap-x-8 gap-y-2 border-y border-line py-3 text-[13px]">
-          <div>
-            <dt className="text-neutral">Progress</dt>
-            <dd className="mt-1">
-              <Progress value={detail.progress} label={`Progress of ${detail.name}`} />
-            </dd>
-          </div>
-          <div>
-            <dt className="text-neutral">Open</dt>
-            <dd className="mt-1 font-medium">{detail.openCount}</dd>
-          </div>
-          <div>
-            <dt className="text-neutral">Done</dt>
-            <dd className="mt-1 font-medium">{detail.doneCount}</dd>
-          </div>
-          <div>
-            <dt className="text-neutral">Blocked</dt>
-            <dd className="mt-1 font-medium">{detail.blockedCount}</dd>
-          </div>
-          <div>
-            <dt className="text-neutral">Overdue</dt>
-            <dd className="mt-1 font-medium">{detail.overdueCount}</dd>
-          </div>
-        </dl>
+        <div className="grid gap-3 border-y border-line py-3">
+          {detail.description ? <p className="max-w-3xl whitespace-pre-wrap text-[14px]">{detail.description}</p> : null}
+          <dl className="flex flex-wrap items-center gap-x-8 gap-y-3 text-[13px]">
+            <div>
+              <dt className="text-neutral">Progress</dt>
+              <dd className="mt-1">
+                <Progress value={detail.progress} label={`Progress of ${detail.name}`} />
+              </dd>
+            </div>
+            <div>
+              <dt className="text-neutral">Open</dt>
+              <dd className="mt-1 font-medium">{detail.openCount}</dd>
+            </div>
+            <div>
+              <dt className="text-neutral">Done</dt>
+              <dd className="mt-1 font-medium">{detail.doneCount}</dd>
+            </div>
+            <div>
+              <dt className="text-neutral">Blocked</dt>
+              <dd className={`mt-1 font-medium ${detail.blockedCount > 0 ? "text-danger" : ""}`}>{detail.blockedCount}</dd>
+            </div>
+            <div>
+              <dt className="text-neutral">Overdue</dt>
+              <dd className={`mt-1 font-medium ${detail.overdueCount > 0 ? "text-danger" : ""}`}>{detail.overdueCount}</dd>
+            </div>
+            {detail.targetDate ? (
+              <div>
+                <dt className="text-neutral">Target date</dt>
+                <dd className="mt-1 font-medium">{formatDate(detail.targetDate)}</dd>
+              </div>
+            ) : null}
+          </dl>
+        </div>
       ) : null}
       {can(profile, "tasks.view") ? (
         <DataTable
@@ -193,6 +178,7 @@ export function ProjectPage() {
           empty={filtered ? "No work matches these filters." : "No work in this project yet. Add work to get started."}
           caption="Project work"
           rowKey={(item) => item.id}
+          selectedKey={openTicket ?? undefined}
           server={table.server(work.data?.pagination?.total ?? 0)}
           filters={[
             { label: "Kind", options: ["TASK", "BUG"] },
@@ -201,45 +187,55 @@ export function ProjectPage() {
           ]}
           columns={[
             { key: "reference", header: "Reference", sortable: true, render: (item) => <span className="font-mono text-[12px]">{item.reference}</span> },
-            { key: "title", header: "Title", sortable: true, render: (item) => <span className="font-medium">{item.title}</span> },
-            { key: "kind", header: "Kind", render: (item) => labelize(item.kind) },
-            { key: "priority", header: "Priority", sortable: true, render: (item) => <Badge tone={statusTone(item.priority)}>{labelize(item.priority)}</Badge> },
             {
-              key: "assignee",
-              header: "Assignee",
+              key: "title",
+              header: "Title",
+              sortable: true,
+              render: (item) => (
+                <button type="button" onClick={() => showTicket(item.id)} className="text-left font-medium text-primary hover:underline" aria-label={`Open ${item.reference}: ${item.title}`}>
+                  {item.title}
+                </button>
+              ),
+            },
+            { key: "kind", header: "Kind", render: (item) => labelize(item.kind) },
+            {
+              key: "priority",
+              header: "Priority",
+              sortable: true,
               render: (item) =>
-                canAssign ? (
-                  <select
-                    aria-label={`Assignee for ${item.reference}`}
-                    value={item.assignee?.id ?? ""}
-                    onChange={(event) => updateWork.mutate({ item, assigneeId: event.target.value || null })}
-                    className="max-w-44 rounded-control border border-line bg-surface px-2 py-1 text-[13px]"
-                  >
-                    <option value="">Unassigned</option>
-                    {assignees.map((person) => (
-                      <option key={person.id} value={person.id}>
-                        {person.firstName} {person.lastName}
+                canEditItem(profile, item) ? (
+                  <select aria-label={`Priority for ${item.reference}`} value={item.priority} onChange={(event) => update({ item, patch: { priority: event.target.value } })} className={selectClass}>
+                    {PRIORITIES.map((priority) => (
+                      <option key={priority} value={priority}>
+                        {labelize(priority)}
                       </option>
                     ))}
                   </select>
-                ) : item.assignee ? (
-                  `${item.assignee.firstName} ${item.assignee.lastName}`
                 ) : (
-                  <span className="text-neutral">Unassigned</span>
+                  <Badge tone={statusTone(item.priority)}>{labelize(item.priority)}</Badge>
                 ),
+            },
+            {
+              key: "assignee",
+              header: "Assignee",
+              render: (item) => (
+                <AssigneePicker
+                  label={`Assignee for ${item.reference}`}
+                  people={assignees}
+                  value={item.assignee}
+                  editable={canAssign}
+                  loading={people.isPending}
+                  onChange={(person) => update({ item, patch: { assigneeId: person?.id ?? null }, assignee: person })}
+                />
+              ),
             },
             {
               key: "status",
               header: "Status",
               sortable: true,
               render: (item) =>
-                canUpdate ? (
-                  <select
-                    aria-label={`Status for ${item.reference}`}
-                    value={item.status}
-                    onChange={(event) => changeStatus(item, event.target.value)}
-                    className="rounded-control border border-line bg-surface px-2 py-1 text-[13px]"
-                  >
+                canEditItem(profile, item) ? (
+                  <select aria-label={`Status for ${item.reference}`} value={item.status} onChange={(event) => changeStatus(item, event.target.value)} className={selectClass}>
                     {statusesFor(item.kind).map((status) => (
                       <option key={status} value={status}>
                         {labelize(status)}
@@ -255,6 +251,24 @@ export function ProjectPage() {
       ) : (
         <Empty>You can open this project, but you cannot view its work.</Empty>
       )}
+      <SidePanel
+        open={openTicket !== null}
+        title={openItem?.reference ?? "Work item"}
+        width="lg"
+        onClose={() => showTicket(null)}
+        actions={
+          openTicket ? (
+            <Link to={`/engineering/${projectId}/work/${openTicket}`} className="inline-flex items-center gap-1.5 rounded-control px-2 py-1.5 text-[13px] font-medium text-primary hover:bg-cloud">
+              <ExternalLink size={14} aria-hidden="true" />
+              Open full page
+            </Link>
+          ) : null
+        }
+      >
+        {openTicket ? <TicketDetail projectId={projectId} workId={openTicket} layout="panel" /> : null}
+      </SidePanel>
+      {detail ? <EditProjectDialog project={detail} open={editOpen} onClose={() => setEditOpen(false)} /> : null}
+      {detail ? <MembersDialog project={detail} open={membersOpen} onClose={() => setMembersOpen(false)} /> : null}
       <Modal open={workOpen} title="Add work" onClose={() => setWorkOpen(false)} error={error}>
         <form onSubmit={onWork} className="grid gap-4">
           <SelectField label="Kind" name="kind" defaultValue="TASK">
@@ -267,7 +281,7 @@ export function ProjectPage() {
               <option value="">Unassigned</option>
               {assignees.map((person) => (
                 <option key={person.id} value={person.id}>
-                  {person.firstName} {person.lastName}
+                  {fullName(person)}
                 </option>
               ))}
             </SelectField>
@@ -290,19 +304,15 @@ export function ProjectPage() {
           </div>
         </form>
       </Modal>
-      <Modal open={blocking !== null} title="Block this work" onClose={() => setBlocking(null)} description="Say why this work cannot continue. The reason is kept in its history.">
-        <form onSubmit={onBlock} className="grid gap-4">
-          <TextareaField label="Reason" name="reason" required minLength={3} maxLength={500} rows={3} />
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setBlocking(null)} disabled={updateWork.isPending}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={updateWork.isPending} loadingLabel="Blocking work">
-              Mark as blocked
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      <BlockDialog
+        reference={blocking?.reference ?? null}
+        onCancel={() => setBlocking(null)}
+        onSubmit={(reason) => {
+          if (blocking) update({ item: blocking, patch: { status: "BLOCKED", reason } });
+          setBlocking(null);
+        }}
+      />
+      {conflictDialog}
     </div>
   );
 }

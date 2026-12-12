@@ -192,14 +192,26 @@ textarea:focus-visible {
   }
 }
 
-/* Sign-in brand shape: a diagonal, rough-edged block on the right. It never fills the page. */
+/*
+ * Sign-in brand panel: one straight diagonal edge, with a darker band behind it and a fine
+ * grid on the panel. The edge stays within the left 24% of the panel, and the text starts to
+ * the right of that.
+ */
 .auth-shape {
-  /* The rough edge stays within the left 22% of the shape. The sign-in text starts to the right of that. */
-  clip-path: polygon(22% 0, 100% 0, 100% 100%, 0 100%, 9% 82%, 3% 66%, 12% 48%, 5% 30%, 14% 17%);
+  clip-path: polygon(24% 0, 100% 0, 100% 100%, 6% 100%);
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--color-on-accent) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--color-on-accent) 9%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.auth-shape-band {
+  clip-path: polygon(20% 0, 100% 0, 100% 100%, 2% 100%);
+  background-color: var(--color-primary-hover);
 }
 
 .auth-accent {
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 68% 74%, 74% 52%, 48% 38%, 36% 14%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 62% 100%, 100% 62%);
 }
 
 /* Cards layout for data tables on phones. */

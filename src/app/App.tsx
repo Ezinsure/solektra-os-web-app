@@ -9,6 +9,7 @@ import { HomePage } from "../pages/HomePage";
 import { LoginPage } from "../pages/LoginPage";
 import { ForgotPasswordPage, ResetPasswordPage } from "../pages/PasswordResetPage";
 import { PeoplePage } from "../pages/PeoplePage";
+import { ProjectPage } from "../pages/ProjectPage";
 import { ProfilePage } from "../pages/ProfilePage";
 import { ReportsPage } from "../pages/ReportsPage";
 import { WorkspacePage } from "../pages/WorkspacePage";
@@ -69,6 +70,14 @@ export function App() {
                 element={
                   <RequirePermission permission="projects.view">
                     <EngineeringPage />
+                  </RequirePermission>
+                }
+              />
+              <Route
+                path="engineering/:projectId"
+                element={
+                  <RequirePermission permission="projects.view">
+                    <ProjectPage />
                   </RequirePermission>
                 }
               />

@@ -1,7 +1,7 @@
-import { BarChart3, Bell, Building2, ClipboardList, FolderKanban, House, LogOut, Menu, MessagesSquare, Search, Settings, Users, X } from "lucide-react";
-import { FormEvent, useEffect, useState } from "react";
+import { BarChart3, Bell, Building2, ChevronRight, ClipboardList, FolderKanban, House, LogOut, Menu, MessagesSquare, Search, Settings, Users, X } from "lucide-react";
+import { createContext, FormEvent, useContext, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { apiRequest } from "../services/api/client";
 import { can, useSession, type SessionProfile } from "../services/auth/session";
 import { Logo } from "./Logo";
@@ -16,6 +16,50 @@ const destinations = [
   { to: "/workspace", label: "Workspace", icon: Search, permission: null, end: false },
   { to: "/audit", label: "Audit", icon: ClipboardList, permission: "audit.view", end: false },
 ] as const;
+
+const PageDetailContext = createContext<(label: string | null) => void>(() => undefined);
+
+export function usePageDetail(label: string | null) {
+  const setDetail = useContext(PageDetailContext);
+  useEffect(() => {
+    setDetail(label);
+    return () => setDetail(null);
+  }, [label, setDetail]);
+}
+
+const sections: Record<string, string> = {
+  people: "People",
+  engineering: "Engineering",
+  collaboration: "Collaboration",
+  company: "Company",
+  reports: "Reports",
+  workspace: "Workspace",
+  audit: "Audit",
+  profile: "Profile",
+};
+
+function Breadcrumb({ detail }: { detail: string | null }) {
+  const { pathname } = useLocation();
+  const [section, nested] = pathname.split("/").filter(Boolean);
+  const trail = [{ label: "Overview", to: "/" }];
+  if (section && sections[section]) {
+    trail.push({ label: sections[section], to: `/${section}` });
+    if (nested) trail.push({ label: detail || "Project", to: pathname });
+  }
+  return (
+    <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-1.5 text-[13px] text-neutral">
+      {trail.map((crumb, index) => {
+        const current = index === trail.length - 1;
+        return (
+          <span key={`${crumb.to}-${crumb.label}`} className="inline-flex items-center gap-1.5">
+            {index > 0 ? <ChevronRight size={14} /> : null}
+            {current ? <span className="font-medium text-ink">{crumb.label}</span> : <Link to={crumb.to}>{crumb.label}</Link>}
+          </span>
+        );
+      })}
+    </nav>
+  );
+}
 
 function navClass(isActive: boolean) {
   return `flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-[14px] font-medium ${isActive ? "bg-[#eef2ff] text-primary" : "text-neutral hover:bg-cloud hover:text-ink"}`;
@@ -55,6 +99,7 @@ export function Shell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [detail, setDetail] = useState<string | null>(null);
   const notifications = useQuery({
     queryKey: ["notifications"],
     enabled: can(profile, "notifications.view"),
@@ -186,7 +231,10 @@ export function Shell() {
           </div>
         </header>
         <main className="min-h-0 flex-1 overflow-auto px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
-          <Outlet />
+          <Breadcrumb detail={detail} />
+          <PageDetailContext.Provider value={setDetail}>
+            <Outlet />
+          </PageDetailContext.Provider>
         </main>
       </div>
     </div>

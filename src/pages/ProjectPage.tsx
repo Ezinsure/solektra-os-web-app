@@ -16,6 +16,7 @@ import { assignableQuery, projectQuery } from "../features/engineering/queries";
 import { BoardView } from "../features/engineering/planning/BoardView";
 import { FilterBar } from "../features/engineering/planning/FilterBar";
 import { PlanningView } from "../features/engineering/planning/PlanningView";
+import { ProjectOverview } from "../features/insights/ProjectOverview";
 import type { ViewFilters } from "../features/engineering/planning/types";
 import { TicketDetail } from "../features/engineering/TicketDetail";
 import { useWorkUpdate } from "../features/engineering/useWorkUpdate";
@@ -25,8 +26,8 @@ import { useServerTable } from "../lib/useServerTable";
 import { apiRequest, ApiError, fieldError } from "../services/api/client";
 import { can, useSession } from "../services/auth/session";
 
-type ProjectView = "list" | "board" | "backlog";
-const VIEWS: ProjectView[] = ["list", "board", "backlog"];
+type ProjectView = "list" | "board" | "backlog" | "overview";
+const VIEWS: ProjectView[] = ["list", "board", "backlog", "overview"];
 const FILTERS = { Kind: "kind", Priority: "priority", Status: "status" };
 const SORTS = { reference: "number" };
 const selectClass = "rounded-control border border-line bg-surface px-2 py-1 text-[13px]";
@@ -202,9 +203,12 @@ export function ProjectPage() {
             { id: "list", label: "List" },
             { id: "board", label: "Board" },
             { id: "backlog", label: "Backlog and sprints" },
+            { id: "overview", label: "Overview" },
           ]}
         >
-          {view !== "list" ? (
+          {view === "overview" ? (
+            <ProjectOverview projectId={projectId} onOpen={showTicket} />
+          ) : view !== "list" ? (
             <div className="grid gap-4">
               <FilterBar projectId={projectId} filters={filters} onChange={setFilters} people={assignees} />
               {view === "board" ? (

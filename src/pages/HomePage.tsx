@@ -1,5 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Badge, PageHeader, statusTone } from "../components/ui";
+import { DistributionBar } from "../components/charts/Charts";
+import { PageHeader } from "../components/ui";
+import { STATUS_COLORS } from "../features/insights/format";
+import { teamQuery } from "../features/insights/queries";
+import { labelize } from "../lib/engineering";
 import { apiRequest } from "../services/api/client";
 import { can, useSession } from "../services/auth/session";
 
@@ -23,7 +27,8 @@ export function HomePage() {
   const counts = new Map<string, number>();
   for (const item of data?.assigned ?? []) counts.set(item.status, (counts.get(item.status) ?? 0) + 1);
   const bars = [...counts.entries()];
-  const max = Math.max(1, ...bars.map(([, count]) => count));
+  const teamRole = profile.roles.find((role) => role.key === "team_lead");
+  const teamId = teamRole ? (teamRole.teamId ?? profile.teams[0]?.id ?? "") : "";
   const canViewTasks = can(profile, "tasks.view");
   const metrics = [
     { label: "Assigned", value: data?.assigned.length },
@@ -61,17 +66,12 @@ export function HomePage() {
         <div className="border-b border-line p-4 sm:p-5 xl:border-r xl:border-b-0">
           <h2 className="text-[15px] font-semibold">Assigned work</h2>
           {bars.length === 0 ? <p className="mt-4 text-[14px] text-neutral">No assigned work yet.</p> : null}
-          <div className="mt-4 flex h-48 items-end gap-3 overflow-x-auto">
-            {bars.map(([status, count]) => (
-              <div key={status} className="flex min-w-16 flex-1 flex-col items-center gap-2">
-                <span className="text-[12px] font-medium tabular-nums">{count}</span>
-                <div className="flex h-32 w-full items-end">
-                  <div className="w-full bg-primary/80" style={{ height: `${(count / max) * 100}%` }} />
-                </div>
-                <Badge tone={statusTone(status)}>{status}</Badge>
-              </div>
-            ))}
-          </div>
+          {bars.length > 0 ? (
+            <div className="mt-4">
+              <DistributionBar title="Assigned work by stage" parts={bars.map(([status, count]) => ({ id: status, label: labelize(status), value: count, color: STATUS_COLORS[status] ?? "var(--t-neutral)" }))} />
+            </div>
+          ) : null}
+          {teamId ? <TeamPanel teamId={teamId} /> : null}
         </div>
         <div className="divide-y divide-line">
           <div className="p-4 sm:p-5">
@@ -99,5 +99,44 @@ export function HomePage() {
         </div>
       </section>
     </div>
+  );
+}
+
+/** How the work is spread across the team the person leads. It shows load, not performance. */
+function TeamPanel({ teamId }: { teamId: string }) {
+  const team = useQuery(teamQuery(teamId));
+  const data = team.data?.data;
+  return (
+    <section aria-label="Your team" className="mt-6 border-t border-line pt-4">
+      <h2 className="text-[15px] font-semibold">{data ? `Your team: ${data.team.name}` : "Your team"}</h2>
+      {data ? <p className="mt-1 text-[12px] text-neutral">{data.disclaimer}</p> : null}
+      {team.isError ? <p role="alert" className="mt-3 text-[13px] text-danger-ink">The team could not be loaded.</p> : null}
+      {data && data.members.length === 0 ? <p className="mt-3 text-[14px] text-neutral">This team has no members yet.</p> : null}
+      {data && data.members.length > 0 ? (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-left text-[13px]">
+            <caption className="sr-only">Open work for each team member, in alphabetical order</caption>
+            <thead>
+              <tr className="border-b border-line text-neutral">
+                <th scope="col" className="py-2 pr-3 font-medium">Person</th>
+                <th scope="col" className="py-2 pr-3 text-right font-medium">Open</th>
+                <th scope="col" className="py-2 pr-3 text-right font-medium">Blocked</th>
+                <th scope="col" className="py-2 text-right font-medium">Overdue</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.members.map((member) => (
+                <tr key={member.userId} className="border-b border-line">
+                  <th scope="row" className="py-2 pr-3 font-medium">{member.name}</th>
+                  <td className="tabular py-2 pr-3 text-right">{member.open}</td>
+                  <td className="tabular py-2 pr-3 text-right">{member.blocked}</td>
+                  <td className="tabular py-2 text-right">{member.overdue}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+    </section>
   );
 }

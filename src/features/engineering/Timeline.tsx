@@ -82,6 +82,23 @@ export function describeEntry(entry: HistoryEntry): ReactNode {
           renamed this from <Strong>&ldquo;{entry.fromValue}&rdquo;</Strong> to <Strong>&ldquo;{entry.toValue}&rdquo;</Strong>.
         </>
       );
+    case "SPRINT":
+      if (entry.fromValue && entry.toValue) {
+        return (
+          <>
+            moved this from <Strong>{entry.fromValue}</Strong> to <Strong>{entry.toValue}</Strong>.
+          </>
+        );
+      }
+      return entry.toValue ? (
+        <>
+          added this to <Strong>{entry.toValue}</Strong>.
+        </>
+      ) : (
+        <>
+          removed this from <Strong>{entry.fromValue ?? "its sprint"}</Strong>.
+        </>
+      );
   }
 }
 

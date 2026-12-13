@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ExternalLink } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Progress } from "../components/Progress";
+import { Tabs } from "../components/Tabs";
 import { SidePanel } from "../components/SidePanel";
 import { usePageDetail } from "../components/Shell";
 import { toast } from "../components/toast";
@@ -12,6 +13,10 @@ import { BlockDialog } from "../features/engineering/BlockDialog";
 import { canEditItem } from "../features/engineering/permissions";
 import { EditProjectDialog, MembersDialog } from "../features/engineering/ProjectDialogs";
 import { assignableQuery, projectQuery } from "../features/engineering/queries";
+import { BoardView } from "../features/engineering/planning/BoardView";
+import { FilterBar } from "../features/engineering/planning/FilterBar";
+import { PlanningView } from "../features/engineering/planning/PlanningView";
+import type { ViewFilters } from "../features/engineering/planning/types";
 import { TicketDetail } from "../features/engineering/TicketDetail";
 import { useWorkUpdate } from "../features/engineering/useWorkUpdate";
 import { fullName, labelize, PRIORITIES, statusesFor, type WorkItem } from "../lib/engineering";
@@ -20,6 +25,8 @@ import { useServerTable } from "../lib/useServerTable";
 import { apiRequest, ApiError, fieldError } from "../services/api/client";
 import { can, useSession } from "../services/auth/session";
 
+type ProjectView = "list" | "board" | "backlog";
+const VIEWS: ProjectView[] = ["list", "board", "backlog"];
 const FILTERS = { Kind: "kind", Priority: "priority", Status: "status" };
 const SORTS = { reference: "number" };
 const selectClass = "rounded-control border border-line bg-surface px-2 py-1 text-[13px]";
@@ -36,6 +43,21 @@ export function ProjectPage() {
   const [blocking, setBlocking] = useState<WorkItem | null>(null);
   const table = useServerTable({ filterParams: FILTERS, sortParams: SORTS });
   const openTicket = searchParams.get("ticket");
+  const requestedView = searchParams.get("view");
+  const view: ProjectView = VIEWS.includes(requestedView as ProjectView) ? (requestedView as ProjectView) : "list";
+  const [filters, setFilters] = useState<ViewFilters>({});
+
+  function setView(next: ProjectView) {
+    setSearchParams(
+      (current) => {
+        const params = new URLSearchParams(current);
+        if (next === "list") params.delete("view");
+        else params.set("view", next);
+        return params;
+      },
+      { replace: true },
+    );
+  }
   const { update, conflictDialog } = useWorkUpdate(projectId);
 
   const project = useQuery(projectQuery(projectId));
@@ -172,6 +194,26 @@ export function ProjectPage() {
         </div>
       ) : null}
       {can(profile, "tasks.view") ? (
+        <Tabs
+          label="Ways to view the work"
+          active={view}
+          onChange={(id) => setView(id as ProjectView)}
+          tabs={[
+            { id: "list", label: "List" },
+            { id: "board", label: "Board" },
+            { id: "backlog", label: "Backlog and sprints" },
+          ]}
+        >
+          {view !== "list" ? (
+            <div className="grid gap-4">
+              <FilterBar projectId={projectId} filters={filters} onChange={setFilters} people={assignees} />
+              {view === "board" ? (
+                <BoardView projectId={projectId} filters={filters} openId={openTicket} onOpen={showTicket} onPlan={() => setView("backlog")} />
+              ) : (
+                <PlanningView projectId={projectId} filters={filters} openId={openTicket} onOpen={showTicket} onAddWork={() => setWorkOpen(true)} people={assignees} />
+              )}
+            </div>
+          ) : (
         <DataTable
           rows={work.data?.data ?? []}
           loading={work.isPending}
@@ -248,6 +290,8 @@ export function ProjectPage() {
             },
           ]}
         />
+          )}
+        </Tabs>
       ) : (
         <Empty>You can open this project, but you cannot view its work.</Empty>
       )}

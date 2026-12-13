@@ -50,6 +50,9 @@ export interface WorkItem {
   assignee: Person | null;
   reporter: Person;
   commentCount: number;
+  rank?: number;
+  sprintId?: string | null;
+  sprint?: { id: string; name: string; status: string } | null;
   /** Set when the task was created from a meeting summary point. */
   sourceMeeting?: { id: string; title: string } | null;
 }
@@ -71,7 +74,7 @@ export interface WorkDetail extends WorkItem {
 
 export interface HistoryEntry {
   id: string;
-  type: "CREATED" | "STATUS" | "ASSIGNEE" | "PRIORITY" | "DUE_DATE" | "COMPLEXITY" | "TITLE";
+  type: "CREATED" | "STATUS" | "ASSIGNEE" | "PRIORITY" | "DUE_DATE" | "COMPLEXITY" | "TITLE" | "SPRINT";
   fromValue: string | null;
   toValue: string | null;
   fromUser: Person | null;
@@ -98,6 +101,8 @@ export interface WorkPatch {
   assigneeId?: string | null;
   dueDate?: string | null;
   complexity?: number;
+  /** null returns the ticket to the backlog. */
+  sprintId?: string | null;
   /** Required when moving to Blocked. */
   reason?: string;
 }

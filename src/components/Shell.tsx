@@ -182,17 +182,17 @@ export function Shell() {
   if (!profile) return null;
 
   return (
-    <div className="flex h-screen bg-cloud text-ink">
+    <div className="flex h-dvh max-h-dvh overflow-hidden bg-cloud text-ink">
       <SessionWatch />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[80] focus:bg-surface focus:px-3 focus:py-2 focus:text-[13px] focus:font-medium">
         Skip to content
       </a>
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex">
+      <aside className="hidden h-full w-60 shrink-0 flex-col overflow-y-auto border-r border-line bg-surface lg:flex">
         <SidebarNav profile={profile} />
       </aside>
       {navOpen ? <MobileNav profile={profile} onClose={() => setNavOpen(false)} /> : null}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3 lg:h-16 lg:flex-nowrap lg:px-6 lg:py-0">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3 lg:h-16 lg:flex-nowrap lg:px-6 lg:py-0">
           <button
             type="button"
             aria-label="Open navigation"
@@ -232,7 +232,7 @@ export function Shell() {
             </Popover>
           </div>
         </header>
-        <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-auto px-4 py-5 outline-none sm:px-6 lg:px-8 lg:py-6">
+        <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto px-4 py-5 outline-none sm:px-6 lg:px-8 lg:py-6">
           <Breadcrumb detail={detail} />
           <PageDetailContext.Provider value={setDetail}>
             <ErrorBoundary resetKey={pathname}>

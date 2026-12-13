@@ -39,6 +39,7 @@ export function CreateTaskDialog({ meetingProjectId, point, onClose }: { meeting
       toast("Task created.");
       void queryClient.invalidateQueries({ queryKey: ["summary"] });
       void queryClient.invalidateQueries({ queryKey: ["work"] });
+      void queryClient.invalidateQueries({ queryKey: ["insights", "overview", result.data.projectId] });
     },
     onError: (caught) => setError(caught instanceof ApiError ? caught.message : "Could not create the task."),
   });

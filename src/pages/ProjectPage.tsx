@@ -91,6 +91,7 @@ export function ProjectPage() {
       void queryClient.invalidateQueries({ queryKey: ["work", projectId] });
       void queryClient.invalidateQueries({ queryKey: ["project", projectId], exact: true });
       void queryClient.invalidateQueries({ queryKey: ["projects"] });
+      void queryClient.invalidateQueries({ queryKey: ["insights", "overview", projectId] });
     },
     onError: (caught) => setError(caught instanceof ApiError ? caught.message : "Could not create the work item."),
   });

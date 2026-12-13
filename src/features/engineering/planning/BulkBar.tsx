@@ -60,6 +60,7 @@ export function BulkBar({
       setReviewing(false);
       for (const key of ["planning", "board", "work"]) void queryClient.invalidateQueries({ queryKey: [key] });
       void queryClient.invalidateQueries({ queryKey: ["project", projectId], exact: true });
+      void queryClient.invalidateQueries({ queryKey: ["insights", "overview", projectId] });
       if (result.data.failed.length === 0) {
         toast(result.message);
         setChange({});

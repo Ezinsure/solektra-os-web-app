@@ -15,6 +15,7 @@ function useSprintCalls(projectId: string, onDone: () => void) {
     void queryClient.invalidateQueries({ queryKey: ["board", projectId] });
     void queryClient.invalidateQueries({ queryKey: ["work"] });
     void queryClient.invalidateQueries({ queryKey: ["project", projectId], exact: true });
+    void queryClient.invalidateQueries({ queryKey: ["insights", "overview", projectId] });
   };
   const run = useMutation({
     mutationFn: ({ path, method, body }: { path: string; method: string; body?: object; message: string }) => apiRequest(path, { method, body: body ? JSON.stringify(body) : undefined }),

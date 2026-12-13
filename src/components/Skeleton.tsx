@@ -74,7 +74,7 @@ export function PageSkeleton() {
 /** Full-screen start-up state shown while the session is checked. */
 export function StartupScreen() {
   return (
-    <div className="grid min-h-screen place-items-center bg-cloud px-6" role="status" aria-label="Loading Solektra OS">
+    <div className="grid h-full place-items-center bg-cloud px-6" role="status" aria-label="Loading Solektra OS">
       <div className="grid w-full max-w-xs justify-items-center gap-5">
         <Logo />
         <div className="w-full">

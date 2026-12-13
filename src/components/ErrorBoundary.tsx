@@ -32,7 +32,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (!this.state.error) return this.props.children;
     const isApp = this.props.scope === "app";
     return (
-      <div role="alert" className={`grid place-items-center ${isApp ? "min-h-screen bg-cloud" : "min-h-[50vh]"} p-6`}>
+      <div role="alert" className={`grid place-items-center ${isApp ? "h-full bg-cloud" : "min-h-[50vh]"} p-6`}>
         <div className="grid max-w-md gap-4 border border-line bg-surface p-6">
           <div className="flex items-center gap-3">
             <TriangleAlert size={20} className="text-amber-ink" aria-hidden="true" />

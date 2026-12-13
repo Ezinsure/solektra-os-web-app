@@ -36,12 +36,12 @@ function BoardPreview() {
  */
 export function AuthLayout({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
-    <div className="relative min-h-screen overflow-hidden bg-cloud text-ink">
+    <div className="relative h-full overflow-auto bg-cloud text-ink">
       {/* The width equals the right column of the grid below (56% of the 1440px content box), so the text always clears the edge. */}
       <div aria-hidden="true" className="auth-shape-band absolute inset-y-0 right-0 hidden w-[min(56vw,calc(50vw+86.4px))] lg:block" />
       <div aria-hidden="true" className="auth-shape absolute inset-y-0 right-0 hidden w-[min(56vw,calc(50vw+86.4px))] bg-primary lg:block" />
       <div aria-hidden="true" className="auth-accent absolute top-0 right-0 h-28 w-28 bg-primary lg:hidden" />
-      <div className="relative mx-auto grid min-h-screen w-full max-w-[1440px] lg:grid-cols-[minmax(0,44fr)_minmax(0,56fr)]">
+      <div className="relative mx-auto grid min-h-full w-full max-w-[1440px] lg:grid-cols-[minmax(0,44fr)_minmax(0,56fr)]">
         <main className="flex items-center justify-center px-4 py-12 sm:px-8">
           <div className="grid w-full max-w-[420px] gap-6 border border-line bg-surface px-6 py-8 sm:px-8 sm:py-10">
             <Wordmark />

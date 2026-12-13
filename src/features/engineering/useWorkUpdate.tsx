@@ -53,6 +53,7 @@ export function useWorkUpdate(projectId: string): { update: (change: WorkChange)
       const id = change.item.id;
       void queryClient.invalidateQueries({ queryKey: ["project", projectId], exact: true });
       void queryClient.invalidateQueries({ queryKey: ["projects"] });
+      void queryClient.invalidateQueries({ queryKey: ["insights", "overview", projectId] });
       void queryClient.invalidateQueries({ queryKey: [...workItemKey(id), "history"] });
       if (change.quiet) return;
       const message = describePatch(result.data.reference, change.patch, change.assignee);

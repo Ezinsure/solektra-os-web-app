@@ -182,7 +182,7 @@ export function Shell() {
   if (!profile) return null;
 
   return (
-    <div className="flex h-dvh max-h-dvh overflow-hidden bg-cloud text-ink">
+    <div className="flex h-full max-h-full overflow-hidden bg-cloud text-ink">
       <SessionWatch />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[80] focus:bg-surface focus:px-3 focus:py-2 focus:text-[13px] focus:font-medium">
         Skip to content

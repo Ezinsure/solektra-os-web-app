@@ -84,6 +84,7 @@ export function useMoveWork(projectId: string) {
       void queryClient.invalidateQueries({ queryKey: ["board", projectId] });
       void queryClient.invalidateQueries({ queryKey: ["planning", projectId] });
       void queryClient.invalidateQueries({ queryKey: ["project", projectId], exact: true });
+      void queryClient.invalidateQueries({ queryKey: ["insights", "overview", projectId] });
       void queryClient.invalidateQueries({ queryKey: ["work"] });
       void queryClient.invalidateQueries({ queryKey: workItemKey(request.item.id), exact: true });
       void queryClient.invalidateQueries({ queryKey: [...workItemKey(request.item.id), "history"] });

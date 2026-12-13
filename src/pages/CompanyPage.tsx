@@ -4,6 +4,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { toast } from "../components/toast";
 import { Button, DataTable, Field, Modal, PageHeader, SelectField } from "../components/ui";
 import { errorMessage, type PersonRow } from "../features/admin/PersonDialog";
+import { TeamMembersDialog } from "../features/admin/TeamMembersDialog";
 import { apiRequest } from "../services/api/client";
 import { can, useSession } from "../services/auth/session";
 
@@ -138,6 +139,7 @@ export function CompanyPage() {
   const queryClient = useQueryClient();
   const [department, setDepartment] = useState<Editing<Department>>(undefined);
   const [team, setTeam] = useState<Editing<Team>>(undefined);
+  const [membersTeam, setMembersTeam] = useState<Team | undefined>(undefined);
   const [removing, setRemoving] = useState<{ kind: "departments" | "teams"; id: string; name: string } | null>(null);
   const departments = useQuery({ queryKey: ["departments"], queryFn: () => apiRequest<Department[]>("/departments") });
   const teams = useQuery({ queryKey: ["teams"], queryFn: () => apiRequest<Team[]>("/teams"), enabled: can(profile, "teams.view") });
@@ -204,7 +206,17 @@ export function CompanyPage() {
           searchText={(item) => `${item.name} ${item.department.name}`}
           filters={[{ label: "Department", options: [...new Set((teams.data?.data ?? []).map((item) => item.department.name))], value: (item) => item.department.name }]}
           columns={[
-            { key: "name", header: "Team", sortable: true, sortValue: (item) => item.name, render: (item) => <span className="font-medium">{item.name}</span> },
+            {
+              key: "name",
+              header: "Team",
+              sortable: true,
+              sortValue: (item) => item.name,
+              render: (item) => (
+                <button type="button" className="font-medium text-primary hover:underline" onClick={() => setMembersTeam(item)}>
+                  {item.name}
+                </button>
+              ),
+            },
             { key: "department", header: "Department", sortable: true, sortValue: (item) => item.department.name, render: (item) => item.department.name },
             { key: "leader", header: "Team lead", sortable: true, sortValue: (item) => (item.leader ? `${item.leader.lastName} ${item.leader.firstName}` : ""), render: (item) => (item.leader ? `${item.leader.firstName} ${item.leader.lastName}` : <span className="text-neutral">No leader yet</span>) },
             { key: "people", header: "People", sortable: true, sortValue: (item) => item._count.memberships, render: (item) => item._count.memberships },
@@ -215,6 +227,7 @@ export function CompanyPage() {
                     header: "Actions",
                     render: (item: Team) => (
                       <span className="flex gap-1">
+                        <Button type="button" variant="ghost" aria-label={`Members of ${item.name}`} onClick={() => setMembersTeam(item)}>Members</Button>
                         <Button type="button" variant="ghost" aria-label={`Edit ${item.name}`} onClick={() => setTeam(item)}>Edit</Button>
                         <Button type="button" variant="ghost" aria-label={`Delete ${item.name}`} onClick={() => setRemoving({ kind: "teams", id: item.id, name: item.name })}>Delete</Button>
                       </span>
@@ -227,6 +240,7 @@ export function CompanyPage() {
       ) : null}
       {department !== undefined ? <DepartmentDialog department={department} onClose={() => setDepartment(undefined)} /> : null}
       {team !== undefined ? <TeamDialog team={team} departments={departments.data?.data ?? []} onClose={() => setTeam(undefined)} /> : null}
+      {membersTeam ? <TeamMembersDialog team={membersTeam} canManage={canManageTeams} onClose={() => setMembersTeam(undefined)} /> : null}
       <ConfirmDialog
         open={removing !== null}
         title={`Delete ${removing?.name ?? ""}?`}

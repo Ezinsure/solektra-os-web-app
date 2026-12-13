@@ -50,6 +50,8 @@ function mockApi(permissions: string[]) {
       if (url.includes("/auth/csrf")) return ok({ csrfToken: "t" });
       if (method !== "GET") return ok({});
       if (url.includes("/users")) return ok([person("u1", "Jean"), person("u2", "Grace", "DEACTIVATED"), { ...person("admin-1", "Ada"), lastName: "Admin" }]);
+      if (url.includes("/teams/t1"))
+        return ok({ id: "t1", name: "Core", description: null, departmentId: "d1", leaderId: null, leader: null, department: dept, _count: { memberships: 0 }, members: [] });
       if (url.includes("/teams"))
         return ok([{ id: "t1", name: "Core", description: null, departmentId: "d1", leaderId: null, leader: null, department: dept, _count: { memberships: 2 } }]);
       if (url.includes("/departments")) return ok([{ ...dept, description: null, _count: { memberships: 3, teams: 1 } }]);
@@ -127,6 +129,18 @@ describe("Company administration", () => {
   beforeEach(() => {
     queryClient.clear();
     window.history.pushState({}, "", "/company");
+  });
+
+  it("opens a team and adds a member without editing the person", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi(all);
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Core" }));
+    const dialog = await screen.findByRole("dialog", { name: "Core members" });
+    await user.selectOptions(await within(dialog).findByLabelText("Add a member"), "u1");
+    await user.click(within(dialog).getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(calls.some((call) => call.method === "POST" && call.url.endsWith("/teams/t1/members"))).toBe(true));
+    expect(calls.find((call) => call.method === "POST" && call.url.endsWith("/teams/t1/members"))?.body).toEqual({ userId: "u1" });
   });
 
   it("names a team leader when editing a team", async () => {

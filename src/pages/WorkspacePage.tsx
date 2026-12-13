@@ -10,6 +10,7 @@ interface SearchResult {
   id: string;
   title: string;
   subtitle: string;
+  link?: string;
 }
 
 interface StoredFile {
@@ -41,7 +42,7 @@ export function WorkspacePage() {
   const [error, setError] = useState("");
   const search = useQuery({
     queryKey: ["search", query],
-    enabled: query.trim().length >= 2,
+    enabled: query.trim().length >= 1,
     queryFn: () => apiRequest<SearchResult[]>(`/workspace/search?q=${encodeURIComponent(query.trim())}`),
   });
   const files = useQuery({
@@ -98,10 +99,10 @@ export function WorkspacePage() {
           rows={search.data?.data ?? []}
           rowKey={(result) => `${result.type}-${result.id}`}
           searchText={(result) => `${result.title} ${result.subtitle} ${result.type}`}
-          empty={query.trim().length < 2 ? "Enter at least two characters." : "No matching records."}
+          empty={query.trim().length < 2 ? "Enter at least one character. Type a reference such as ENG-12, or part of a title." : "No matching records."}
           columns={[
             { key: "type", header: "Type", sortable: true, sortValue: (result) => result.type, render: (result) => result.type },
-            { key: "title", header: "Title", sortable: true, sortValue: (result) => result.title, render: (result) => <span className="font-medium">{result.title}</span> },
+            { key: "title", header: "Title", sortable: true, sortValue: (result) => result.title, render: (result) => result.link ? <a className="font-medium text-primary hover:underline" href={result.link}>{result.title}</a> : <span className="font-medium">{result.title}</span> },
             { key: "subtitle", header: "Reference", sortable: true, sortValue: (result) => result.subtitle, render: (result) => result.subtitle },
           ]}
         />

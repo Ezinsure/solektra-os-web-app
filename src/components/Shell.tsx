@@ -1,11 +1,12 @@
 import { BarChart3, Building2, ChevronRight, ClipboardList, FolderKanban, House, LogOut, Menu, MessagesSquare, Monitor, Moon, Search, Settings, Sun, Users, X } from "lucide-react";
-import { createContext, FormEvent, Suspense, useContext, useEffect, useRef, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { createContext, Suspense, useContext, useEffect, useRef, useState } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTheme, type ThemePreference } from "../lib/theme";
 import { can, useSession, type SessionProfile } from "../services/auth/session";
 import { Avatar } from "./Avatar";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { Logo } from "./Logo";
+import { CommandPalette } from "../features/command/CommandPalette";
 import { NotificationMenu } from "../features/notifications/NotificationMenu";
 import { Popover } from "./Popover";
 import { SessionWatch } from "./SessionWatch";
@@ -175,27 +176,10 @@ function ThemeChoice() {
 
 export function Shell() {
   const { profile, logout } = useSession();
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   const [navOpen, setNavOpen] = useState(false);
   const [detail, setDetail] = useState<PageDetail>(null);
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        document.querySelector<HTMLInputElement>("header input[name='q']")?.focus();
-      }
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
   if (!profile) return null;
-
-  function onSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const query = String(new FormData(event.currentTarget).get("q") ?? "").trim();
-    navigate(query ? `/workspace?q=${encodeURIComponent(query)}` : "/workspace");
-  }
 
   return (
     <div className="flex h-screen bg-cloud text-ink">
@@ -218,17 +202,7 @@ export function Shell() {
             <Menu size={18} />
           </button>
           <p className="text-[15px] font-semibold tracking-[-0.02em] lg:hidden">Solektra OS</p>
-          <form onSubmit={onSearch} role="search" className="relative order-last w-full min-w-0 lg:order-none lg:ml-auto lg:w-80">
-            <Search size={15} className="absolute top-1/2 left-3 -translate-y-1/2 text-neutral" aria-hidden="true" />
-            <input
-              name="q"
-              type="search"
-              aria-label="Search"
-              placeholder="Search"
-              className="w-full rounded-control border border-line bg-cloud py-2 pr-3 pl-9 text-[13px] outline-none focus:border-primary focus:bg-surface sm:pr-16"
-            />
-            <kbd className="absolute top-1/2 right-3 hidden -translate-y-1/2 rounded-control border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] text-neutral sm:inline">Ctrl K</kbd>
-          </form>
+          <CommandPalette />
           <div className="ml-auto flex items-center gap-1 lg:ml-0">
             {can(profile, "notifications.view") ? <NotificationMenu /> : null}
             <Popover

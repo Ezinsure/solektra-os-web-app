@@ -59,16 +59,6 @@ export function WorkspacePage() {
     enabled: can(profile, "departments.view"),
     queryFn: () => apiRequest<ModuleCatalog>("/workspace/modules"),
   });
-  const preferences = useQuery({
-    queryKey: ["notification-preferences"],
-    enabled: can(profile, "notifications.view"),
-    queryFn: () => apiRequest<{ inApp: boolean; email: boolean }>("/notifications/preferences"),
-  });
-  const savePreferences = useMutation({
-    mutationFn: (body: { inApp: boolean; email: boolean }) =>
-      apiRequest("/notifications/preferences", { method: "PATCH", body: JSON.stringify(body) }),
-    onSuccess: async () => queryClient.invalidateQueries({ queryKey: ["notification-preferences"] }),
-  });
   const upload = useMutation({
     mutationFn: async (form: HTMLFormElement) => {
       const response = await apiRequest("/workspace/files", { method: "POST", body: new FormData(form) });
@@ -86,7 +76,7 @@ export function WorkspacePage() {
     <div className="grid gap-6">
       <PageHeader
         title="Workspace"
-        description="Search, files, notifications, and shared platform services."
+        description="Search, files, and shared platform services."
         action={can(profile, "files.manage") ? <Button type="button" onClick={() => setUploadOpen(true)}>Upload file</Button> : null}
       />
       {error ? <p role="alert" className="text-[13px] text-danger-ink">{error}</p> : null}
@@ -128,29 +118,6 @@ export function WorkspacePage() {
             { key: "download", header: "", render: (file) => <a className="text-primary" href={`/api/v1/workspace/files/${file.id}`}>Download</a> },
           ]}
         />
-      ) : null}
-      {preferences.data ? (
-        <Panel title="Notification preferences">
-          <form
-            className="flex items-center gap-4 text-[14px]"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const form = new FormData(event.currentTarget);
-              savePreferences.mutate({ inApp: form.get("inApp") === "on", email: form.get("email") === "on" });
-            }}
-          >
-            <label className="flex items-center gap-2">
-              <input name="inApp" type="checkbox" defaultChecked={preferences.data.data.inApp} /> In app
-            </label>
-            <label className="flex items-center gap-2">
-              <input name="email" type="checkbox" defaultChecked={preferences.data.data.email} /> Email outbox
-            </label>
-            <Button type="submit" variant="secondary">
-              Save
-            </Button>
-          </form>
-          <p className="mt-2 text-[13px] text-neutral">Email delivery is recorded in the mail outbox. No external mail service is configured.</p>
-        </Panel>
       ) : null}
       {activity.data ? (
         <Panel title="Work activity">

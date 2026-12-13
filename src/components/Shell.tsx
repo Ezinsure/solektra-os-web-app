@@ -1,13 +1,12 @@
-import { BarChart3, Bell, Building2, ChevronRight, ClipboardList, FolderKanban, House, LogOut, Menu, MessagesSquare, Monitor, Moon, Search, Settings, Sun, Users, X } from "lucide-react";
+import { BarChart3, Building2, ChevronRight, ClipboardList, FolderKanban, House, LogOut, Menu, MessagesSquare, Monitor, Moon, Search, Settings, Sun, Users, X } from "lucide-react";
 import { createContext, FormEvent, Suspense, useContext, useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTheme, type ThemePreference } from "../lib/theme";
-import { apiRequest } from "../services/api/client";
 import { can, useSession, type SessionProfile } from "../services/auth/session";
 import { Avatar } from "./Avatar";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { Logo } from "./Logo";
+import { NotificationMenu } from "../features/notifications/NotificationMenu";
 import { Popover } from "./Popover";
 import { SessionWatch } from "./SessionWatch";
 import { PageSkeleton } from "./Skeleton";
@@ -180,11 +179,6 @@ export function Shell() {
   const { pathname } = useLocation();
   const [navOpen, setNavOpen] = useState(false);
   const [detail, setDetail] = useState<PageDetail>(null);
-  const notifications = useQuery({
-    queryKey: ["notifications"],
-    enabled: can(profile, "notifications.view"),
-    queryFn: () => apiRequest<{ id: string; title: string; body: string; readAt: string | null }[]>("/notifications"),
-  });
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
@@ -195,7 +189,6 @@ export function Shell() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
-  const unread = notifications.data?.data.filter((item) => !item.readAt).length ?? 0;
   if (!profile) return null;
 
   function onSearch(event: FormEvent<HTMLFormElement>) {
@@ -237,36 +230,7 @@ export function Shell() {
             <kbd className="absolute top-1/2 right-3 hidden -translate-y-1/2 rounded-control border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] text-neutral sm:inline">Ctrl K</kbd>
           </form>
           <div className="ml-auto flex items-center gap-1 lg:ml-0">
-            {can(profile, "notifications.view") ? (
-              <Popover
-                label="Notifications"
-                panelClassName="w-[min(20rem,calc(100vw-1.5rem))]"
-                renderTrigger={({ ref, ...triggerProps }) => (
-                  <button
-                    {...triggerProps}
-                    ref={ref}
-                    type="button"
-                    aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
-                    className="relative flex h-10 w-10 items-center justify-center rounded-control text-neutral hover:bg-cloud hover:text-ink"
-                  >
-                    <Bell size={18} strokeWidth={1.75} aria-hidden="true" />
-                    {unread > 0 ? <span aria-hidden="true" className="absolute top-2 right-2 h-2 w-2 rounded-full bg-danger" /> : null}
-                  </button>
-                )}
-              >
-                {() => (
-                  <ul className="grid">
-                    {(notifications.data?.data.length ?? 0) === 0 ? <li className="px-3 py-4 text-[13px] text-neutral">No notifications.</li> : null}
-                    {notifications.data?.data.slice(0, 6).map((item) => (
-                      <li key={item.id} className="border-line px-3 py-2 text-[13px] not-first:border-t">
-                        <span className="block font-medium">{item.title}</span>
-                        <span className="text-neutral">{item.body}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Popover>
-            ) : null}
+            {can(profile, "notifications.view") ? <NotificationMenu /> : null}
             <Popover
               label="Account"
               panelClassName="w-60"

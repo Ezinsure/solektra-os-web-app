@@ -1,9 +1,15 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { AuthLayout } from "../components/AuthLayout";
 import { Button, Field, PasswordField } from "../components/ui";
 import { ApiError, apiRequest } from "../services/api/client";
 import { useSession } from "../services/auth/session";
+
+/** The emailed link is /reset-password#token=... . A token in the query is accepted too, for older links. */
+function tokenFromLocation(params: URLSearchParams): string {
+  const fromHash = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("token");
+  return fromHash ?? params.get("token") ?? "";
+}
 
 function messageFrom(caught: unknown) {
   if (!(caught instanceof ApiError)) return "Request failed.";
@@ -43,10 +49,7 @@ export function ForgotPasswordPage() {
       {notice ? (
         <div className="grid gap-4">
           <p className="text-[14px]">{notice}</p>
-          <p className="text-[13px] text-neutral">Use the reset token from that message to choose a new password. The token expires in 30 minutes.</p>
-          <Link to="/reset-password" className="text-[13px] font-medium text-primary hover:underline">
-            Enter reset token
-          </Link>
+          <p className="text-[13px] text-neutral">Open the link in that email to choose a new password. The link works once and expires in 30 minutes. If nothing arrives within a few minutes, check your spam folder.</p>
         </div>
       ) : (
         <form onSubmit={onSubmit} className="grid gap-4">
@@ -67,7 +70,12 @@ export function ForgotPasswordPage() {
 export function ResetPasswordPage() {
   const { profile, loading } = useSession();
   const [params] = useSearchParams();
-  const [token, setToken] = useState(params.get("token") ?? "");
+  const [token, setToken] = useState(() => tokenFromLocation(params));
+  // The link carries the token after a #. Once it is read, take it out of the address bar and the history.
+  const linked = useRef(token !== "").current;
+  useEffect(() => {
+    if (window.location.hash || window.location.search.includes("token=")) window.history.replaceState(null, "", window.location.pathname);
+  }, []);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [notice, setNotice] = useState("");
@@ -98,15 +106,16 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <AuthLayout title="Choose a new password" description="Use the reset token and a password of at least 10 characters, with a letter and a number.">
+    <AuthLayout title="Choose a new password" description="Use a password of at least 10 characters, with a letter and a number.">
       {notice ? (
         <p className="text-[14px]">{notice}</p>
       ) : (
         <form onSubmit={onSubmit} className="grid gap-4">
-          <Field label="Reset token" autoComplete="one-time-code" value={token} onChange={(event) => setToken(event.target.value)} required />
+          {linked ? null : <Field label="Reset token" autoComplete="one-time-code" value={token} onChange={(event) => setToken(event.target.value)} required />}
           <PasswordField label="New password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
           <PasswordField label="Confirm password" autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} required />
           {error ? <p role="alert" className="border border-danger bg-danger-soft px-3 py-2 text-[13px] text-danger-ink">{error}</p> : null}
+          {error && linked ? (<Link to="/forgot-password" className="text-[13px] font-medium text-primary hover:underline">Request a new link</Link>) : null}
           <Button type="submit" loading={submitting} disabled={loading}>
             Update password
           </Button>

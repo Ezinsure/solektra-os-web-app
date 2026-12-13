@@ -1,3 +1,5 @@
+import { setSessionExpiry } from "../auth/sessionClock";
+
 export interface ApiSuccess<T> {
   success: true;
   message: string;
@@ -44,6 +46,12 @@ export function fieldError(error: unknown, field: string): string | undefined {
   return undefined;
 }
 
+/**
+ * Marks a request the person did not make, such as polling. The server does not count it as activity,
+ * so a tab left open does not keep a session alive past the inactivity limit.
+ */
+export const BACKGROUND = { "X-Background-Request": "1" } as const;
+
 const API_URL = import.meta.env.VITE_API_URL ?? "/api/v1";
 let csrfToken: string | null = null;
 
@@ -78,8 +86,11 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     credentials: "include",
   });
   const payload = await readPayload(response);
+  const expires = response.headers.get("X-Session-Expires-At");
+  if (expires) setSessionExpiry(expires);
   if (response.status === 401 && !path.startsWith("/auth/")) {
-    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    const reason = (payload as ApiFailure).code === "SESSION_EXPIRED" ? (payload as ApiFailure).message : undefined;
+    window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { message: reason } }));
   }
   if (!response.ok || !payload.success) {
     const failure = payload as ApiFailure;

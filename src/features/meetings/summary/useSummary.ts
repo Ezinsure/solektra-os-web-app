@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { apiRequest } from "../../../services/api/client";
+import { apiRequest, BACKGROUND } from "../../../services/api/client";
 import type { Summary } from "./types";
 
 const ACTIVE_MS = 3_000;
@@ -36,7 +36,7 @@ export function useSummary(meetingId: string) {
 
   const latest = useQuery({
     queryKey: ["summary-version", meetingId],
-    queryFn: () => apiRequest<{ version: number }>(`/meetings/${meetingId}/summary/version`),
+    queryFn: () => apiRequest<{ version: number }>(`/meetings/${meetingId}/summary/version`, { headers: BACKGROUND }),
     enabled: loaded !== undefined,
     refetchInterval: () => (Date.now() - lastActive.current > IDLE_AFTER_MS ? IDLE_MS : ACTIVE_MS),
     refetchIntervalInBackground: false,

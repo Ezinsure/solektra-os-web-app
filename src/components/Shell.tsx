@@ -9,6 +9,7 @@ import { Avatar } from "./Avatar";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { Logo } from "./Logo";
 import { Popover } from "./Popover";
+import { SessionWatch } from "./SessionWatch";
 import { PageSkeleton } from "./Skeleton";
 import { useDialog } from "./useDialog";
 
@@ -205,6 +206,7 @@ export function Shell() {
 
   return (
     <div className="flex h-screen bg-cloud text-ink">
+      <SessionWatch />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[80] focus:bg-surface focus:px-3 focus:py-2 focus:text-[13px] focus:font-medium">
         Skip to content
       </a>

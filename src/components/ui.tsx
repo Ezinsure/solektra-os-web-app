@@ -135,10 +135,11 @@ export function SelectField({
 }
 
 export function Panel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  const headingId = useId();
   return (
-    <section className="overflow-hidden rounded-panel border border-line bg-surface">
+    <section aria-labelledby={headingId} className="overflow-hidden rounded-panel border border-line bg-surface">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-        <h2 className="text-[15px] font-semibold">{title}</h2>
+        <h2 id={headingId} className="text-[15px] font-semibold">{title}</h2>
         {action}
       </header>
       <div className="px-5 py-4">{children}</div>

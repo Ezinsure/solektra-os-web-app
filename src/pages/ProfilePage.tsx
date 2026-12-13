@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { toast } from "../components/toast";
+import { SessionsPanel } from "../features/auth/SessionsPanel";
 import { Badge, Button, Modal, PageHeader, Panel, PasswordField } from "../components/ui";
 import { apiRequest, ApiError } from "../services/api/client";
 import { useSession } from "../services/auth/session";
@@ -65,6 +66,7 @@ export function ProfilePage() {
         </dl>
         {message ? <p role="status" className="mt-4 text-[13px] text-teal-ink">{message}</p> : null}
       </Panel>
+      <SessionsPanel />
       <Modal open={open} title="Change password" onClose={() => setOpen(false)}>
         <form onSubmit={onSubmit} className="grid gap-4">
           <PasswordField label="Current password" name="currentPassword" required autoComplete="current-password" />

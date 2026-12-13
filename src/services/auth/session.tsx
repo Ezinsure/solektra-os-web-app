@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "../../components/toast";
-import { apiRequest, refreshCsrf, SESSION_EXPIRED_EVENT, setCsrfToken } from "../api/client";
+import { ApiError, apiRequest, refreshCsrf, SESSION_EXPIRED_EVENT, setCsrfToken } from "../api/client";
 import { queryClient } from "../queryClient";
+import { getSessionExpiry, setSessionExpiry, subscribeSessionExpiry } from "./sessionClock";
 
 export interface Grant {
   permission: string;
@@ -20,6 +21,7 @@ export interface SessionProfile {
   teams: { id: string; name: string; departmentId: string }[];
   roles: { key: string; name: string; departmentId: string | null; teamId: string | null }[];
   grants: Grant[];
+  session?: { expiresAt: string; idleExpiresAt: string; absoluteExpiresAt: string; idleMinutes: number };
 }
 
 interface SessionState {
@@ -63,18 +65,46 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   useEffect(() => {
-    function onExpired() {
+    function onExpired(event: Event) {
       if (!signedIn.current) return;
       signedIn.current = false;
       setCsrfToken(null);
+      setSessionExpiry(null);
       queryClient.clear();
       setProfile(null);
-      toast("Your session has ended. Sign in again to continue.", "warning");
+      const reason = (event as CustomEvent<{ message?: string } | undefined>).detail?.message;
+      toast(reason ?? "Your session has ended. Sign in again to continue.", "warning");
     }
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, []);
 
+  // When the session reaches its end without another request, ask the server. It answers 401 and
+  // the person lands on the sign-in screen with the reason, instead of finding out on the next click.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function arm() {
+      if (timer) clearTimeout(timer);
+      const expiry = getSessionExpiry();
+      if (expiry === null || !signedIn.current) return;
+      timer = setTimeout(async () => {
+        try {
+          await apiRequest("/auth/me");
+        } catch (error) {
+          // Only an answer from the server ends the session. Being offline does not.
+          if (error instanceof ApiError && error.status === 401) {
+            window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { message: error.code === "SESSION_EXPIRED" ? error.message : undefined } }));
+          }
+        }
+      }, Math.max(1_000, expiry - Date.now() + 1_500));
+    }
+    arm();
+    const unsubscribe = subscribeSessionExpiry(arm);
+    return () => {
+      unsubscribe();
+      if (timer) clearTimeout(timer);
+    };
+  }, [profile]);
   async function login(email: string, password: string) {
     await refreshCsrf();
     const result = await apiRequest<{ csrfToken: string; user: SessionProfile }>("/auth/login", {
@@ -89,6 +119,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   async function logout() {
     await apiRequest("/auth/logout", { method: "POST" });
     setCsrfToken(null);
+    setSessionExpiry(null);
     queryClient.clear();
     setProfile(null);
   }

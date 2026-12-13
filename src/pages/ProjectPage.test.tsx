@@ -109,6 +109,26 @@ describe("Project page", () => {
     expect(listCall?.url).toContain("limit=10");
   });
 
+  it("saves a chosen member and does not ask to discard the list", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi(() => new Response("{}"));
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Members" }));
+    const dialog = await screen.findByRole("dialog", { name: "Project members" });
+    await user.selectOptions(within(dialog).getByLabelText("Add a member"), "u2");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((call) => call.method === "POST" && call.url.includes("/members"))).toBe(true));
+    expect(calls.find((call) => call.method === "POST" && call.url.includes("/members"))?.body).toEqual({ userId: "u2" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Project members" })).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Members" }));
+    const again = await screen.findByRole("dialog", { name: "Project members" });
+    await user.selectOptions(within(again).getByLabelText("Add a member"), "u2");
+    await user.click(within(again).getByRole("button", { name: "Close dialog" }));
+    expect(screen.queryByText("Discard what you typed?")).not.toBeInTheDocument();
+    await waitFor(() => expect(calls.filter((call) => call.method === "POST" && call.url.includes("/members"))).toHaveLength(2));
+  });
+
   it("sends the ticket version with a status change", async () => {
     const user = userEvent.setup();
     const calls = mockApi(() => new Response(JSON.stringify({ success: true, message: "Work item updated.", data: item }), { status: 200 }));

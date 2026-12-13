@@ -99,6 +99,7 @@ export function MembersDialog({ project, open, onClose }: { project: ProjectDeta
   const refresh = useRefreshProject(project.id);
   const people = useQuery(assignableQuery(project.id, open));
   const [error, setError] = useState("");
+  const [picked, setPicked] = useState("");
   const memberIds = new Set(project.members.map((member) => member.user.id));
   const candidates = (people.data?.data ?? []).filter((person) => !memberIds.has(person.id));
 
@@ -106,6 +107,7 @@ export function MembersDialog({ project, open, onClose }: { project: ProjectDeta
     mutationFn: (userId: string) => apiRequest(`/engineering/projects/${project.id}/members`, { method: "POST", body: JSON.stringify({ userId }) }),
     onSuccess: (result) => {
       setError("");
+      setPicked("");
       toast(result.message);
       refresh();
     },
@@ -125,13 +127,29 @@ export function MembersDialog({ project, open, onClose }: { project: ProjectDeta
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const userId = String(new FormData(event.currentTarget).get("userId") ?? "");
-    if (userId) add.mutate(userId);
-    event.currentTarget.reset();
+    if (picked) add.mutate(picked);
+  }
+
+  async function saveAndClose() {
+    if (picked) {
+      try {
+        await add.mutateAsync(picked);
+      } catch {
+        return;
+      }
+    }
+    onClose();
   }
 
   return (
-    <Modal open={open} title="Project members" onClose={onClose} error={error} description="Members are people in the project's department. Anyone in the department can be assigned work.">
+    <Modal
+      open={open}
+      title="Project members"
+      onClose={() => void saveAndClose()}
+      dirty={false}
+      error={error}
+      description="Members are people in the project's department. Anyone in the department can be assigned work."
+    >
       <div className="grid gap-5">
         <ul className="grid" aria-label="Members">
           {project.members.map((member) => (
@@ -158,7 +176,7 @@ export function MembersDialog({ project, open, onClose }: { project: ProjectDeta
         </ul>
         <form onSubmit={submit} className="flex items-end gap-2 border-t border-line pt-4">
           <div className="min-w-0 flex-1">
-            <SelectField label="Add a member" name="userId" defaultValue="" disabled={candidates.length === 0}>
+            <SelectField label="Add a member" name="userId" value={picked} onChange={(event) => setPicked(event.target.value)} disabled={candidates.length === 0}>
               <option value="">{candidates.length === 0 ? "Everyone in the department is a member" : "Choose a person"}</option>
               {candidates.map((person) => (
                 <option key={person.id} value={person.id}>
@@ -167,10 +185,15 @@ export function MembersDialog({ project, open, onClose }: { project: ProjectDeta
               ))}
             </SelectField>
           </div>
-          <Button type="submit" loading={add.isPending} loadingLabel="Adding member" disabled={candidates.length === 0}>
+          <Button type="submit" loading={add.isPending} loadingLabel="Adding member" disabled={candidates.length === 0 || picked === ""}>
             Add
           </Button>
         </form>
+        <div className="flex justify-end">
+          <Button type="button" onClick={() => void saveAndClose()} loading={add.isPending} loadingLabel="Saving">
+            Save
+          </Button>
+        </div>
       </div>
     </Modal>
   );

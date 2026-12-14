@@ -1,18 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { CategoryChart, ChartFrame } from "../../components/charts/Charts";
-import { DataTable } from "../../components/DataTable";
-import { Button, SelectField } from "../../components/ui";
-import { apiRequest } from "../../services/api/client";
 import { change, formatDay, formatDays, formatHours, percent } from "./format";
-import { personQuery, teamQuery, type PeriodParams } from "./queries";
+import { personQuery, type PeriodParams } from "./queries";
 import { StatStrip } from "./StatStrip";
 import type { PersonInsight } from "./types";
-
-interface Team {
-  id: string;
-  name: string;
-}
 
 function Dimension({ label, value, basis, trend, children }: { label: string; value: string; basis: string; trend: string; children?: React.ReactNode }) {
   return (
@@ -122,69 +113,5 @@ export function InsightPanel({ userId, period }: { userId: string; period: Perio
         </ChartFrame>
       </div>
     </section>
-  );
-}
-
-/** Workload by team, and for those allowed, one person's delivery insight. Members are listed by name, never by amount of work. */
-export function People({ period, canViewInsight }: { period: PeriodParams; canViewInsight: boolean }) {
-  const [teamId, setTeamId] = useState("");
-  const [personId, setPersonId] = useState("");
-  const teams = useQuery({ queryKey: ["teams"], queryFn: () => apiRequest<Team[]>("/teams") });
-  const team = useQuery(teamQuery(teamId));
-  const members = team.data?.data.members ?? [];
-
-  return (
-    <div className="grid gap-5">
-      <section aria-label="Team workload" className="grid gap-3 border border-line bg-surface p-4">
-        <h3 className="text-[14px] font-semibold">Team workload</h3>
-        <SelectField
-          label="Team"
-          value={teamId}
-          onChange={(event) => {
-            setTeamId(event.target.value);
-            setPersonId("");
-          }}
-        >
-          <option value="">Select a team</option>
-          {teams.data?.data.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </SelectField>
-        {team.data ? <p className="text-[13px] text-neutral">{team.data.data.disclaimer}</p> : null}
-        <DataTable
-          rows={members}
-          loading={Boolean(teamId) && team.isPending}
-          rowKey={(member) => member.userId}
-          searchText={(member) => member.name}
-          empty={teamId ? "This team has no members." : "Select a team to see how its work is spread."}
-          caption="Team members in alphabetical order"
-          columns={[
-            { key: "name", header: "Person", render: (member) => member.name },
-            { key: "open", header: "Open", render: (member) => <span className="tabular">{member.open}</span> },
-            { key: "inProgress", header: "In progress or review", render: (member) => <span className="tabular">{member.inProgress}</span> },
-            { key: "blocked", header: "Blocked", render: (member) => <span className="tabular">{member.blocked}</span> },
-            { key: "overdue", header: "Overdue", render: (member) => <span className="tabular">{member.overdue}</span> },
-            { key: "points", header: "Points", render: (member) => <span className="tabular">{member.points}</span> },
-            ...(canViewInsight
-              ? [
-                  {
-                    key: "insight",
-                    header: "Delivery insight",
-                    render: (member: { userId: string; name: string }) => (
-                      <Button type="button" variant="ghost" aria-label={`View delivery insight for ${member.name}`} onClick={() => setPersonId(member.userId)}>
-                        View
-                      </Button>
-                    ),
-                  },
-                ]
-              : []),
-          ]}
-        />
-      </section>
-      {canViewInsight && personId ? <InsightPanel userId={personId} period={period} /> : null}
-      {!canViewInsight ? <p className="text-[12px] text-neutral">Delivery insight for individuals needs a separate permission.</p> : null}
-    </div>
   );
 }

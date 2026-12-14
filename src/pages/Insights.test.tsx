@@ -214,40 +214,6 @@ describe("Reports", () => {
     expect(await screen.findByText(/The portfolio could not be loaded/)).toBeInTheDocument();
   });
 
-  it("lists team members by name and offers delivery insight only to those who may see it", async () => {
-    const user = userEvent.setup();
-    mockApi(profileWith(ADMIN.filter((permission) => permission !== "performance.view")));
-    render(<App />);
-    await user.click(await screen.findByRole("tab", { name: "People" }));
-    await user.selectOptions(await screen.findByLabelText("Team"), "t1");
-
-    const table = await screen.findByRole("table", { name: "Team members in alphabetical order" });
-    const names = within(table).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[0].textContent);
-    // The server sends them by name. The table must not reorder them by how much work they hold.
-    expect(names).toEqual(["Jean Habimana", "Aline Mukamana"]);
-    expect(screen.getByText(/must not be used to rank people/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /View delivery insight/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/needs a separate permission/)).toBeInTheDocument();
-  });
-
-  it("shows several dimensions for one person beside their own earlier period, with no score", async () => {
-    const user = userEvent.setup();
-    const calls = mockApi(profileWith(ADMIN));
-    render(<App />);
-    await user.click(await screen.findByRole("tab", { name: "People" }));
-    await user.selectOptions(await screen.findByLabelText("Team"), "t1");
-    await user.click(await screen.findByRole("button", { name: "View delivery insight for Jean Habimana" }));
-
-    const panel = await screen.findByRole("region", { name: "Delivery insight for Jean Habimana" });
-    expect(within(panel).getByText("4 tickets, 12 points")).toBeInTheDocument();
-    expect(within(panel).getByText("Up 2 tickets from 2 tickets")).toBeInTheDocument();
-    expect(within(panel).getByText("75%")).toBeInTheDocument();
-    expect(within(panel).getByText("No earlier period to compare")).toBeInTheDocument();
-    expect(within(panel).getByText(/no combined score/)).toBeInTheDocument();
-    expect(within(panel).queryByText(/rank(ed|ing)? \d|score:|leaderboard/i)).not.toBeInTheDocument();
-    expect(calls.some((call) => call.url.includes("/reporting/people/m1"))).toBe(true);
-  });
-
   it("shows department summaries and the metric definitions", async () => {
     const user = userEvent.setup();
     mockApi(profileWith(ADMIN));
@@ -358,7 +324,7 @@ describe("Delivery for a period", () => {
 
   it("lists people by name for an administrator and lets the reader sort without adding ranks", async () => {
     const user = userEvent.setup();
-    mockApi(profileWith([...ADMIN, "users.view"]));
+    const calls = mockApi(profileWith([...ADMIN, "users.view"]));
     render(<App />);
     await user.click(await screen.findByRole("tab", { name: "Delivery" }));
 
@@ -371,6 +337,11 @@ describe("Delivery for a period", () => {
     await user.click(within(table).getByRole("button", { name: /Finished$/ }));
     await user.click(within(table).getByRole("button", { name: /Finished$/ }));
     await waitFor(() => expect(firstNames()).toEqual(["Jean Habimana", "Aline Mukamana"]));
+
+    await user.click(within(table).getByRole("button", { name: "View delivery insight for Jean Habimana" }));
+    const panel = await screen.findByRole("region", { name: "Delivery insight for Jean Habimana" });
+    expect(within(panel).getByText(/no combined score/)).toBeInTheDocument();
+    expect(calls.some((call) => call.url.includes("/reporting/people/u3"))).toBe(true);
   });
 
   it("asks the server for the chosen team and period", async () => {

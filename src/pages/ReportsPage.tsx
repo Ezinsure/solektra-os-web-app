@@ -5,7 +5,6 @@ import { Badge, Button, DataTable, Field, Modal, PageHeader, SelectField, status
 import { labelize } from "../lib/engineering";
 import { definitionsQuery, managementQuery } from "../features/insights/queries";
 import { PeriodPicker, usePeriod } from "../features/insights/PeriodPicker";
-import { People } from "../features/insights/People";
 import { Portfolio } from "../features/insights/Portfolio";
 import type { ProjectSummary } from "../features/insights/types";
 import { apiRequest, ApiError } from "../services/api/client";
@@ -26,7 +25,6 @@ export function ReportsPage() {
   const [departmentId, setDepartmentId] = useState("");
   const [error, setError] = useState("");
   const [healthProject, setHealthProject] = useState<ProjectSummary | null>(null);
-  const operational = can(profile, "tasks.view");
 
   const departments = useQuery({ queryKey: ["departments"], enabled: can(profile, "departments.view"), queryFn: () => apiRequest<Department[]>("/departments") });
   const management = useQuery(managementQuery(period.params, tab === "departments"));
@@ -61,13 +59,12 @@ export function ReportsPage() {
   const tabs = [
     { id: "portfolio", label: "Portfolio" },
     { id: "departments", label: "Departments" },
-    ...(operational ? [{ id: "people", label: "People" }] : []),
     { id: "definitions", label: "Metric definitions" },
   ];
 
   return (
     <div className="grid gap-6">
-      <PageHeader title="Reports" description="Dates use Africa/Kigali. These views describe how work flows. They do not rank people." />
+      <PageHeader title="Reports" description="How work flows across projects and departments. For what people finished in a period, open People and choose Delivery." />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap items-end gap-3">
           <PeriodPicker period={period} />
@@ -116,7 +113,6 @@ export function ReportsPage() {
             />
           </div>
         ) : null}
-        {tab === "people" ? <People period={period.params} canViewInsight={can(profile, "performance.view")} /> : null}
         {tab === "definitions" ? (
           <ul className="grid gap-4" aria-label="Metric definitions">
             {definitions.data?.data.map((metric) => (

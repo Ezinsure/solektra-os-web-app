@@ -1,7 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { DistributionBar } from "../components/charts/Charts";
+import { Tabs } from "../components/Tabs";
 import { PageHeader } from "../components/ui";
 import { STATUS_COLORS } from "../features/insights/format";
+import { PortfolioPanel } from "../features/insights/PortfolioPanel";
 import { teamQuery } from "../features/insights/queries";
 import { labelize } from "../lib/engineering";
 import { apiRequest } from "../services/api/client";
@@ -15,7 +18,35 @@ interface PersonalReport {
   recentActivity: { id: string; message: string; actor: string; createdAt: string }[];
 }
 
+/**
+ * Overview. People who may see reports (administrators, department administrators) get a second view
+ * with every project in their scope, and it opens first. Everyone else sees their own work.
+ */
 export function HomePage() {
+  const { profile } = useSession();
+  const [tab, setTab] = useState<string | null>(null);
+  if (!profile) return null;
+  if (!can(profile, "reports.view")) return <MyWork />;
+  const active = tab ?? "projects";
+  return (
+    <div className="grid gap-6">
+      <PageHeader title="Overview" description="Every project you oversee, and your own work." />
+      <Tabs
+        label="Overview views"
+        tabs={[
+          { id: "projects", label: "All projects" },
+          { id: "mine", label: "My work" },
+        ]}
+        active={active}
+        onChange={setTab}
+      >
+        {active === "projects" ? <PortfolioPanel /> : <MyWork embedded />}
+      </Tabs>
+    </div>
+  );
+}
+
+function MyWork({ embedded = false }: { embedded?: boolean }) {
   const { profile } = useSession();
   const report = useQuery({
     queryKey: ["personal-report"],
@@ -39,10 +70,12 @@ export function HomePage() {
 
   return (
     <div className="grid gap-6">
-      <PageHeader
-        title="Overview"
-        description={`${profile.firstName}, your work for ${profile.departments.map((department) => department.name).join(", ") || "Solektra Rwanda"}.`}
-      />
+      {embedded ? null : (
+        <PageHeader
+          title="Overview"
+          description={`${profile.firstName}, your work for ${profile.departments.map((department) => department.name).join(", ") || "Solektra Rwanda"}.`}
+        />
+      )}
       {canViewTasks ? (
         <section className="grid grid-cols-2 overflow-hidden rounded-panel border border-line bg-surface lg:grid-cols-4">
           {metrics.map((metric, index) => (

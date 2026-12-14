@@ -124,7 +124,7 @@ export function ProjectPage() {
           description={missing ? "This project is not in your workspace." : "Check your connection and try again."}
         />
         <Link to="/engineering" className="text-[13px] font-medium text-primary">
-          Back to engineering
+          Back to projects
         </Link>
       </div>
     );

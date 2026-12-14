@@ -14,7 +14,7 @@ interface Department {
   name: string;
 }
 
-const FILTERS = { Status: "status" };
+const FILTERS = { Status: "status", Department: "departmentId" };
 
 export function EngineeringPage() {
   const { profile } = useSession();
@@ -62,13 +62,18 @@ export function EngineeringPage() {
   }
 
   const rows = projects.data?.data ?? [];
+  const departmentOptions = departments.data?.data ?? [];
   const filtered = table.search !== "" || Object.keys(table.filters).length > 0;
 
   return (
     <div className="grid gap-6">
       <PageHeader
-        title="Engineering"
-        description="Choose a project to see its tasks and bugs."
+        title="Projects"
+        description={
+          (departments.data?.data.length ?? 0) > 1
+            ? "Projects in the departments you belong to. Choose a project to see its tasks and bugs."
+            : "Choose a project to see its tasks and bugs."
+        }
         action={
           can(profile, "projects.create") ? (
             <Button type="button" onClick={() => setProjectOpen(true)}>
@@ -91,7 +96,11 @@ export function EngineeringPage() {
         rowLabel={(project) => `Open ${project.name}`}
         onRowClick={(project) => navigate(`/engineering/${project.id}`)}
         server={table.server(projects.data?.pagination?.total ?? 0)}
-        filters={[{ label: "Status", options: PROJECT_STATUSES }]}
+        filters={[
+          { label: "Status", options: PROJECT_STATUSES },
+          // Only people in more than one department (or an administrator who sees them all) get a choice.
+          ...(departmentOptions.length > 1 ? [{ label: "Department", options: departmentOptions.map((item) => item.id), labels: Object.fromEntries(departmentOptions.map((item) => [item.id, item.name])) }] : []),
+        ]}
         columns={[
           {
             key: "name",

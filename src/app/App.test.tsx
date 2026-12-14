@@ -38,7 +38,7 @@ describe("App shell", () => {
 
   it("loads a signed-in screen on demand and shows the empty state with skeletons first", async () => {
     render(<App />);
-    expect(await screen.findByRole("heading", { name: "Engineering" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Projects" })).toBeInTheDocument();
     expect(await screen.findByText("No projects yet. Create one to start tracking work.")).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute("href", "#main");
@@ -47,7 +47,7 @@ describe("App shell", () => {
   it("offers a theme choice from the account menu", async () => {
     const user = userEvent.setup();
     render(<App />);
-    await screen.findByRole("heading", { name: "Engineering" });
+    await screen.findByRole("heading", { name: "Projects" });
     await user.click(screen.getByRole("button", { name: "Account" }));
     await user.click(screen.getByRole("radio", { name: "Dark" }));
     expect(document.documentElement).toHaveClass("dark");

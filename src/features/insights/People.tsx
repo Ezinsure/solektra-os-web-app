@@ -27,7 +27,7 @@ function Dimension({ label, value, basis, trend, children }: { label: string; va
 }
 
 /** Several measures side by side, each set against the same person's previous period. There is no score and no comparison with other people. */
-function InsightPanel({ userId, period }: { userId: string; period: PeriodParams }) {
+export function InsightPanel({ userId, period }: { userId: string; period: PeriodParams }) {
   const query = useQuery(personQuery(userId, period));
   if (query.isPending) return <p aria-busy="true" className="py-6 text-[13px] text-neutral">Loading insight</p>;
   if (query.isError || !query.data) {

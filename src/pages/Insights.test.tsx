@@ -122,6 +122,17 @@ const overview = {
   recentActivity: [{ id: "h1", message: "ENG-1: status changed", actor: "Amina Uwase", createdAt: "2026-12-10T10:00:00.000Z" }],
 };
 
+const peopleReport = {
+  period: { from: "2026-11-14", to: "2026-12-13", timezone: "Africa/Kigali" },
+  disclaimer: "Listed by name. Tickets differ in size, risk, and how much help they need, so these figures are not a ranking.",
+  truncated: false,
+  people: [
+    { userId: "u2", name: "Aline Mukamana", finished: 2, points: 5, onTimeRate: 50, onTimeMeasured: 2, open: 1, blocked: 0, overdue: 1 },
+    { userId: "u3", name: "Jean Habimana", finished: 9, points: 21, onTimeRate: 100, onTimeMeasured: 8, open: 3, blocked: 1, overdue: 0 },
+  ],
+  filters: { teams: [{ id: "t1", name: "Core", departmentId: "d1" }], departments: [{ id: "d1", name: "Engineering" }] },
+};
+
 interface Call {
   url: string;
   method: string;
@@ -142,10 +153,12 @@ function mockApi(profile: object, options: { respond?: (call: Call) => Response 
       if (url.includes("/auth/csrf")) return ok({ csrfToken: "t" });
       const custom = options.respond?.(call);
       if (custom) return custom;
+      if (url.includes("/reporting/personal")) return ok({ assigned: [], overdue: [], upcoming: [], blocked: [], recentActivity: [] });
       if (url.includes("/reporting/portfolio")) return ok(portfolio);
       if (url.includes("/reporting/management")) return ok({ disclaimer: "Department summaries omit individual assignments.", departments: [{ departmentId: "d1", department: "Engineering", activeProjects: 2, health: "DELAYED", overdue: 1, blocked: 1, completed: 4 }] });
       if (url.includes("/reporting/teams/")) return ok(team);
       if (url.includes("/reporting/people/")) return ok(insight);
+      if (url.includes("/reporting/people")) return ok(peopleReport);
       if (url.includes("/reporting/projects/p1/overview")) return ok(overview);
       if (url.includes("/reporting/definitions")) return ok([{ name: "Cycle time", purpose: "Show how long work takes.", calculation: "Days from In progress to done.", period: "Selected range.", limitations: "Size varies." }]);
       if (url.includes("/teams")) return ok([{ id: "t1", name: "Core" }]);
@@ -291,5 +304,98 @@ describe("Project overview", () => {
     render(<App />);
     await user.click(await screen.findByRole("button", { name: "Open ENG-9: Waiting on vendor" }));
     await waitFor(() => expect(window.location.search).toContain("ticket=w9"));
+  });
+});
+
+describe("Overview and Projects for those who oversee projects", () => {
+  beforeEach(() => {
+    queryClient.clear();
+  });
+
+  it("opens on every project in scope for someone who may see reports, with their own work one tab away", async () => {
+    const user = userEvent.setup();
+    window.history.pushState({}, "", "/");
+    const calls = mockApi(profileWith(ADMIN));
+    render(<App />);
+
+    const projects = await screen.findByRole("region", { name: "Projects" });
+    expect(await within(projects).findByRole("link", { name: "Platform" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "All projects" })).toHaveAttribute("aria-selected", "true");
+
+    await user.click(screen.getByRole("tab", { name: "My work" }));
+    expect(await screen.findByRole("heading", { name: "Assigned work" })).toBeInTheDocument();
+    await waitFor(() => expect(calls.some((call) => call.url.includes("/reporting/personal"))).toBe(true));
+  });
+
+  it("shows only their own work to someone without the reports permission", async () => {
+    window.history.pushState({}, "", "/");
+    const calls = mockApi(profileWith(["tasks.view", "projects.view", "notifications.view"]));
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Assigned work" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "All projects" })).not.toBeInTheDocument();
+    expect(calls.some((call) => call.url.includes("/reporting/portfolio"))).toBe(false);
+  });
+
+  it("filters projects by department from the Projects page", async () => {
+    const user = userEvent.setup();
+    window.history.pushState({}, "", "/engineering");
+    const calls = mockApi(profileWith(ADMIN));
+    render(<App />);
+
+    await user.selectOptions(await screen.findByLabelText("Department"), "d2");
+    await waitFor(() => expect(calls.some((call) => call.url.includes("/engineering/projects") && call.url.includes("departmentId=d2"))).toBe(true));
+  });
+});
+
+describe("Delivery for a period", () => {
+  beforeEach(() => {
+    queryClient.clear();
+    window.history.pushState({}, "", "/people");
+  });
+
+  const LEAD = { roles: [{ key: "team_lead", name: "Team Lead", departmentId: "d1", teamId: null }] };
+
+  it("lists people by name for an administrator and lets the reader sort without adding ranks", async () => {
+    const user = userEvent.setup();
+    mockApi(profileWith([...ADMIN, "users.view"]));
+    render(<App />);
+    await user.click(await screen.findByRole("tab", { name: "Delivery" }));
+
+    const table = await screen.findByRole("table", { name: "People, with what they finished in the period" });
+    const firstNames = () => within(table).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[0].textContent);
+    await waitFor(() => expect(firstNames()).toEqual(["Aline Mukamana", "Jean Habimana"]));
+    expect(screen.getByText(/not a ranking/)).toBeInTheDocument();
+    expect(within(table).queryByRole("columnheader", { name: /rank|score|#/i })).not.toBeInTheDocument();
+
+    await user.click(within(table).getByRole("button", { name: /Finished$/ }));
+    await user.click(within(table).getByRole("button", { name: /Finished$/ }));
+    await waitFor(() => expect(firstNames()).toEqual(["Jean Habimana", "Aline Mukamana"]));
+  });
+
+  it("asks the server for the chosen team and period", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi(profileWith([...ADMIN, "users.view"]));
+    render(<App />);
+    await user.click(await screen.findByRole("tab", { name: "Delivery" }));
+    await user.selectOptions(await screen.findByLabelText("Team"), "t1");
+    await waitFor(() => expect(calls.some((call) => call.url.includes("/reporting/people?") && call.url.includes("teamId=t1"))).toBe(true));
+    await user.selectOptions(screen.getByLabelText("Period"), "7");
+    await waitFor(() => expect(calls.filter((call) => call.url.includes("/reporting/people?")).some((call) => /from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}/.test(call.url))).toBe(true));
+  });
+
+  it("offers the tab to a team lead who has no delivery permission, and to nobody else", async () => {
+    const user = userEvent.setup();
+    mockApi(profileWith(["users.view", "tasks.view", "projects.view", "departments.view", "teams.view", "notifications.view"], LEAD));
+    render(<App />);
+    await user.click(await screen.findByRole("tab", { name: "Delivery" }));
+    expect(await screen.findByRole("table", { name: "People, with what they finished in the period" })).toBeInTheDocument();
+  });
+
+  it("shows no Delivery tab to someone who neither administers nor leads a team", async () => {
+    mockApi(profileWith(["users.view", "tasks.view", "projects.view", "notifications.view"]));
+    render(<App />);
+    await screen.findByRole("heading", { name: "People" });
+    expect(screen.queryByRole("tab", { name: "Delivery" })).not.toBeInTheDocument();
   });
 });

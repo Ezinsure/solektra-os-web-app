@@ -121,6 +121,26 @@ export interface ProjectOverview {
   recentActivity: Array<{ id: string; message: string; actor: string; createdAt: string }>;
 }
 
+export interface PeopleReport {
+  period: Period;
+  disclaimer: string;
+  /** True when more people matched than one table lists. Narrow by department or team. */
+  truncated: boolean;
+  people: Array<{
+    userId: string;
+    name: string;
+    finished: number;
+    points: number;
+    /** Share of finished tickets that had a due date and met it. Null when none had a due date. */
+    onTimeRate: number | null;
+    onTimeMeasured: number;
+    open: number;
+    blocked: number;
+    overdue: number;
+  }>;
+  filters: { teams: Array<{ id: string; name: string; departmentId: string }>; departments: Array<{ id: string; name: string }> };
+}
+
 export interface TeamReport {
   team: { id: string; name: string; department: string };
   disclaimer: string;

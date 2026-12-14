@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { Tabs } from "../components/Tabs";
+import { Delivery } from "../features/insights/Delivery";
 import { toast } from "../components/toast";
 import { Badge, Button, DataTable, PageHeader, statusTone } from "../components/ui";
 import { errorMessage, PersonDialog, type PersonRow } from "../features/admin/PersonDialog";
@@ -25,6 +27,9 @@ export function PeoplePage() {
   const canToggle = can(profile, "users.deactivate");
   const canDelete = can(profile, "users.delete");
   const isPlatformAdmin = profile?.roles.some((role) => role.key === "platform_admin") ?? false;
+  // Administrators see their departments. A team lead sees the people on the teams they lead.
+  const canSeeDelivery = can(profile, "performance.view") || (profile?.roles.some((role) => role.key === "team_lead") ?? false);
+  const [view, setView] = useState("directory");
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["users"] });
   const save = useMutation({
@@ -62,25 +67,7 @@ export function PeoplePage() {
   const rows = users.data?.data ?? [];
   const showActions = canEdit || canToggle || canDelete;
 
-  return (
-    <div className="grid gap-6">
-      <PageHeader
-        title="People"
-        description="Accounts, departments, and access."
-        action={
-          can(profile, "users.create") ? (
-            <Button
-              type="button"
-              onClick={() => {
-                setError("");
-                setEditing(null);
-              }}
-            >
-              Add person
-            </Button>
-          ) : null
-        }
-      />
+  const directory = (
       <DataTable
         rows={rows}
         loading={users.isPending}
@@ -165,6 +152,34 @@ export function PeoplePage() {
             : []),
         ]}
       />
+  );
+
+  return (
+    <div className="grid gap-6">
+      <PageHeader
+        title="People"
+        description="Accounts, departments, and access."
+        action={
+          can(profile, "users.create") ? (
+            <Button
+              type="button"
+              onClick={() => {
+                setError("");
+                setEditing(null);
+              }}
+            >
+              Add person
+            </Button>
+          ) : null
+        }
+      />
+      {canSeeDelivery ? (
+        <Tabs label="People views" tabs={[{ id: "directory", label: "Directory" }, { id: "delivery", label: "Delivery" }]} active={view} onChange={setView}>
+          {view === "delivery" ? <Delivery /> : directory}
+        </Tabs>
+      ) : (
+        directory
+      )}
       {editing !== undefined ? (
         <PersonDialog
           open

@@ -55,6 +55,10 @@ export function RichEditor({
 }) {
   const editor = useEditor({
     immediatelyRender: false,
+    // TipTap 3 skips React re-renders on each keystroke unless this is on. Without it the
+    // save button stays disabled, and the toolbar does not show the active mark, until something
+    // else re-renders the parent (for example changing Type).
+    shouldRerenderOnTransaction: true,
     extensions: [
       StarterKit.configure({
         heading: false,

@@ -232,7 +232,7 @@ export function Shell() {
             </Popover>
           </div>
         </header>
-        <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto px-4 py-5 outline-none sm:px-6 lg:px-8 lg:py-6">
+        <main id="main" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-5 outline-none sm:px-6 lg:px-8 lg:py-6">
           <Breadcrumb detail={detail} />
           <PageDetailContext.Provider value={setDetail}>
             <ErrorBoundary resetKey={pathname}>

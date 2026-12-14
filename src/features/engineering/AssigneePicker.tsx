@@ -117,7 +117,7 @@ export function AssigneePicker({ people, value, onChange, label, editable = true
   return (
     <Popover
       label={label}
-      align="left"
+      align="right"
       renderTrigger={(props, open) => (
         <button
           type="button"

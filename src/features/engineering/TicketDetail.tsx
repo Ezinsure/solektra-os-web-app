@@ -399,8 +399,8 @@ export function TicketDetail({ projectId, workId, layout }: TicketDetailProps) {
   const stages = item.stageTimes.length > 0 ? <StageTimes stages={item.stageTimes} /> : null;
 
   return (
-    <div className={layout === "page" ? "grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]" : "grid gap-6 p-5"}>
-      <div className="grid min-w-0 content-start gap-6">
+    <div className={layout === "page" ? "grid min-w-0 max-w-full gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]" : "grid min-w-0 gap-6 p-5"}>
+      <div className="grid min-w-0 max-w-full content-start gap-6">
         <header className="grid gap-2">
           <p className="font-mono text-[12px] text-neutral">
             {item.reference} · {labelize(item.kind)}
@@ -415,7 +415,7 @@ export function TicketDetail({ projectId, workId, layout }: TicketDetailProps) {
         {timelineSection}
       </div>
       {layout === "page" ? (
-        <aside aria-label="Work item details" className="grid min-w-0 content-start gap-6">
+        <aside aria-label="Work item details" className="grid min-w-0 max-w-full content-start gap-6">
           {fields}
           {stages}
         </aside>
